@@ -2,7 +2,7 @@
 
 I started by connecting tensor computation, automatic differentiation and numerical optimization to the complete training lifecycle.
 
-[Documentation index](README.md) · [Portfolio overview](../README.md)
+[Back to portfolio overview](README.md)
 
 ## Tensors, regression and neural network foundations
 
@@ -26,7 +26,7 @@ L=\frac{1}{n}\sum_{i=1}^{n}(\hat y_i-y_i)^2,\qquad
 w_{\mathrm{new}}=w-\eta\frac{\partial L}{\partial w}.
 $$
 
-For one example with input 2, target 5, initial weight 1 and fixed bias 0, the prediction is 2, the loss is 9 and the weight gradient is −12. A learning rate of 0.1 updates the weight to 2.2, giving a prediction of 4.4 and squared error of 0.36. This is a worked example, not a notebook result. It explains what autograd and an optimizer actually automate: differentiating the objective and changing the parameter in the direction that locally reduces it.
+For one example with input 2, target 5, initial weight 1 and fixed bias 0, the prediction is 2, the loss is 9 and the weight gradient is -12. A learning rate of 0.1 updates the weight to 2.2, giving a prediction of 4.4 and squared error of 0.36. This is a worked example, not a notebook result. It explains what autograd and an optimizer actually automate: differentiating the objective and changing the parameter in the direction that locally reduces it.
 
 A particularly important debugging example was subtracting a target of shape `(32,)` from a prediction of shape `(32, 1)`. Broadcasting can silently produce a `(32, 32)` matrix rather than 32 paired errors. Shape compatibility is not the same as semantic correctness.
 
@@ -54,11 +54,7 @@ This is a standalone illustrative pattern.
 
 ### Practical work: travel-time prediction
 
-The introductory regression lab used four distance observations and a single linear layer. After 500 epochs of SGD at a learning rate of 0.01, the recorded MSE was approximately 0.0264 and the prediction for a seven-mile journey was 37.1 minutes. Combining different travel modes without appropriate explanatory features produced a much larger error (MSE approximately 179.26). This illustrated why data representation and model assumptions matter as much as optimization.
-
-A nonlinear example introduced a 1 → 3 → 1 network with ten trainable parameters. Feature standardization using training-set statistics helped put numerical variables on comparable scales.
-
-The travel-time regression experiment extended the inputs to distance, hour, weekend and rush-hour indicators. The 4 → 64 → 32 → 1 network contained 2,433 trainable parameters. The recorded training MSE was 0.3854 after 30,000 epochs (RMSE approximately 0.621). This was an in-sample fit, not a demonstrated out-of-sample forecasting error.
+I used distance and time-related features to predict travel duration with a small MLP. Standardizing the inputs with training-set statistics made feature scales comparable. The exercise also showed why a low training error does not establish accuracy on unseen journeys.
 
 ## Classification and the training lifecycle
 
@@ -83,33 +79,11 @@ If the correct class receives probability 0.8, the loss is about 0.223; at 0.1, 
 
 ### MNIST digit classification
 
-The MNIST experiment used 60,000 training and 10,000 test images. Images were grayscale, 28 × 28 pixels, normalized with mean 0.1307 and standard deviation 0.3081. A flattened 784 → 128 → 10 MLP had 101,770 parameters.
-
-Recorded test accuracy by epoch:
-
-| Epoch | Accuracy |
-|---:|---:|
-| 1 | 95.87% |
-| 2 | 96.99% |
-| 3 | 97.32% |
-| 4 | 97.53% |
-| 5 | 97.47% |
-
-This example distinguished continued training from guaranteed improvement in generalization.
+The digit classifier flattens a 28 x 28 image into 784 features, applies a hidden layer and returns ten class logits. It reached around 98% accuracy in the recorded evaluation. Repeated evaluation on the test split means this is not an untouched final test estimate.
 
 ### EMNIST letter classification
 
-The letter classifier used 124,800 training and 20,800 test images across 26 classes. Dataset labels were shifted from one-based indexing to zero-based indices for cross-entropy.
-
-The 784 → 256 → 128 → 26 model had 237,210 parameters. Adam with learning rate 0.001 was used for ten epochs.
-
-- Training loss fell from approximately 0.599 to 0.148.
-- Final training accuracy: 94.46%.
-- Final test accuracy: 90.38%.
-- Best recorded test accuracy: 90.99% at epoch eight.
-- All five local exercise tests passed.
-
-Per-class results exposed errors obscured by overall accuracy. For example, the model was more successful with M (96.75%) than L (61.75%). Ambiguous handwritten shapes, label conventions and image quality affect classification. Repeated evaluation on a nominal test set is not a substitute for maintaining a final untouched holdout.
+I extended the idea to 26 letter classes. EMNIST labels needed to be converted from one-based to zero-based indices for cross-entropy. Examining per-class errors rather than just overall accuracy helped me understand how visually similar handwritten characters can be confused.
 
 ---
 

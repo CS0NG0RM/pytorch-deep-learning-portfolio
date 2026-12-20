@@ -2,7 +2,7 @@
 
 I worked through attention, sequence representations, causal masking and the encoder-decoder architecture, connecting these components to text classification, generation and translation.
 
-[Documentation index](README.md) · [Portfolio overview](../README.md)
+[Back to portfolio overview](README.md)
 
 ## Natural language processing with PyTorch
 
@@ -23,12 +23,12 @@ The recipe-text classification experiments used 142,915 imbalanced examples. Rec
 
 | Architecture / pooling | F1 |
 |---|---:|
-| Mean pooling | 91.50% |
-| EmbeddingBag | 91.22% |
-| Sum pooling | 91.06% |
-| Max pooling | 90.80% |
-| DistilBERT, full fine-tuning | 93.36% |
-| DistilBERT, partial fine-tuning | 91.86% |
+| Mean pooling | 92% |
+| EmbeddingBag | 91% |
+| Sum pooling | 91% |
+| Max pooling | 91% |
+| DistilBERT, full fine-tuning | 93% |
+| DistilBERT, partial fine-tuning | 92% |
 
 These results come from lab runs with differing setups; the table is descriptive, not an isolated architecture benchmark.
 
@@ -49,19 +49,9 @@ Key practices:
 
 The exercise classified 26,238 augmented Dolly-style instructions into five intent categories: question answering, classification, information distillation, brainstorming and creative writing.
 
-The class-weight values recorded in the notebook were 0.3995, 1.3156, 1.1144, 1.6934 and 4.0211 respectively. Weighting cross-entropy reduced the influence of highly frequent classes relative to rarer ones.
+I used weighted cross-entropy to reduce the influence of frequent classes relative to rarer ones.
 
-The first three-epoch run showed:
-
-| Epoch | Validation loss | Validation accuracy | Validation F1 |
-|---:|---:|---:|---:|
-| 1 | 0.5207 | 76.24% | 0.7494 |
-| 2 | 0.4431 | 82.18% | 0.8105 |
-| 3 | 0.4088 | 79.71% | 0.7885 |
-
-The target was loss below 0.7 and F1 above 0.8. Epoch two met both targets, but the final epoch missed the F1 threshold despite having lower loss. The final epoch therefore fell short of the chosen F1 threshold. A subsequent shortened run recorded F1 of 0.8426 in its first epoch; its final metrics were not preserved and the model initialization was not independently verified.
-
-The lesson is to select checkpoints against the actual objective, not simply the final epoch or the lowest loss. Reinitialize models and control seeds when comparing configurations.
+The experiment helped me understand why checkpoint selection should follow the actual objective (such as macro F1 for an imbalanced task), not simply the lowest loss or final epoch.
 
 ## Specialized approaches to NLP
 
@@ -83,14 +73,13 @@ Attention alone does not distinguish absolute sequence positions: without positi
 
 Given an input tensor X of shape (B, T, D), separate learned linear projections produce queries, keys and values. Queries represent the features a position uses to retrieve information; keys determine compatibility; values provide the content that is combined.
 
-```text
-Q = X W_Q
-K = X W_K
-V = X W_V
-S = Q Kᵀ / sqrt(d_k)
-A = softmax(S, along the key dimension)
-Y = A V
-```
+$$
+Q=XW_Q,\quad K=XW_K,\quad V=XW_V
+$$
+
+$$
+\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V.
+$$
 
 For single-head self-attention with d_k = D, the score tensor and attention tensor have shape (B, T, T); output representations have shape (B, T, D). Each row of undropped softmax attention sums to one. The scaling factor helps avoid excessively large dot products and prematurely saturated softmax. Multi-head attention projects into several subspaces, computes attention separately and combines their outputs through an output projection. With D = 768 and 12 heads, each head has dimension 64.
 
@@ -112,55 +101,31 @@ def scaled_attention(q, k, v, blocked=None):
 
 Every query must have at least one valid key to avoid undefined softmax over a fully masked row. Mask conventions vary by API; in the example, True means blocked. Naively materialized attention score matrices grow quadratically with sequence length, a significant systems constraint for long documents.
 
-### Practical lab — attention from scratch and language modeling
+### Practical lab - attention from scratch and language modeling
 
 The first attention experiment starts with five simple sentences and an 11-token vocabulary, including padding and unknown-token markers. A lowercase, regex-based tokenizer maps words to IDs; sliding windows of four input tokens predict the immediately following token. Only two training pairs are long enough to form these windows.
 
-A manually implemented attention layer uses three bias-free linear projections, scaled dot-product scores, softmax and weighted aggregation. For the five-token example, the input shape was (1, 5, 2), producing a 5 × 5 attention matrix. The repeated token at positions 0 and 3 had identical initial embeddings, identical attention rows and identical contextual outputs without positional information. This is a concrete demonstration of why position must be represented.
+A manually implemented attention layer uses three bias-free linear projections, scaled dot-product scores, softmax and weighted aggregation. For the five-token example, the input shape was (1, 5, 2), producing a 5 x 5 attention matrix. The repeated token at positions 0 and 3 had identical initial embeddings, identical attention rows and identical contextual outputs without positional information. This is a concrete demonstration of why position must be represented.
 
-For instance, one saved random-weight attention row assigned approximately 0.26, 0.42, 0.02, 0.26 and 0.04 to the five positions. These are numerical weights of an untrained example, not proof that the model recognized grammar or semantic relationships.
-
-The next-token model adds learned position embeddings to trainable token vectors, applies the custom single-head attention and projects the final context representation to vocabulary logits. With embedding dimension 8, Adam at 0.01 and cross-entropy, the recorded training loss declined from 2.3780 to 0.5258 over 25 epochs. Greedy generation completed the example with the expected token. Since the sample has only two training windows and no held-out evaluation, this demonstrates learning the training examples rather than general-purpose language understanding.
+I then added learned position embeddings and a vocabulary projection. The toy model learned its few training examples, demonstrating next-token prediction rather than language understanding.
 
 #### Larger experiment: Shakespeare next-token prediction
 
-The notebook then uses a locally available Tiny Shakespeare text. The tokenizer preserves case, punctuation, contractions and line breaks through a special newline token. The training data is made from overlapping windows over the entire token sequence.
+I trained a next-token predictor on overlapping windows of Shakespeare text. The model uses token and position embeddings, self-attention over the known context and a vocabulary head at the last position. Because only the external next token is predicted, unrestricted attention within the existing context does not expose the target. Causal masking becomes essential if the model predicts every position in parallel.
 
-| Configuration | Recorded value |
-|---|---:|
-| Vocabulary | 14,300 |
-| Context window | 25 tokens |
-| Input-target training pairs | 293,574 |
-| Batch size | 128 |
-| Embedding dimension | 768 |
-| Attention heads | 12 |
-| Attention dropout | 0.1 |
-| Optimizer | Adam |
-| Learning rate | 0.001 |
-| Training epochs | 5 |
-
-The architecture consists of token and position embeddings, one multi-head self-attention module, selection of the last context position and a linear vocabulary head. It is an attention-based next-word predictor, not a fully stacked GPT-like decoder. The context contains only tokens preceding the target; unrestricted attention within that known context does not expose the external next-token target. If the architecture were instead trained to predict the next token at every position simultaneously, causal masking would be required.
-
-| Epoch | Recorded average training loss |
-|---:|---:|
-| 1 | 5.6564 |
-| 2 | 5.0157 |
-| 3 | 4.4627 |
-| 4 | 3.9058 |
-| 5 | 3.6843 |
-
-The decrease of approximately 34.9% from epoch one demonstrates optimization of the training objective. The saved generation before training was fragmented and repetitive. After training, temperature-based sampling produced more recognizable theatrical wording and punctuation, but the result remained incoherent in places. No held-out loss, perplexity or quality benchmark was recorded. Overlapping windows from a single corpus make leakage-aware splitting essential for an independent evaluation.
-
-The generation helper maintains a fixed context window, left-pads short prompts, maps tokens back to text and samples from softmax probabilities after temperature scaling. A fresh seed would make comparisons easier. Because this architecture does not supply a key-padding mask, the left-padding tokens can affect the attention output; this is a limitation of the exercise design.
+Training loss decreased and the generated text began resembling the corpus structure. This was a qualitative demonstration, not a held-out language-quality benchmark. A separate corpus split and perplexity evaluation would be needed to compare models properly.
 
 ### Transformer encoder blocks
 
 An encoder refines each token while retaining the shape (batch, sequence, embedding). The custom lab implementation uses a pre-normalization arrangement:
 
-```text
-Z = X + MHA(LayerNorm(X), LayerNorm(X), LayerNorm(X))
-Y = Z + FFN(LayerNorm(Z))
-```
+$$
+Z=X+\mathrm{MHA}(\mathrm{LN}(X),\mathrm{LN}(X),\mathrm{LN}(X))
+$$
+
+$$
+Y=Z+\mathrm{FFN}(\mathrm{LN}(Z)).
+$$
 
 The feed-forward network expands each token representation, applies a nonlinear activation, and projects back to D dimensions. This separates inter-token information exchange (attention) from intra-token feature transformation (feed-forward network).
 
@@ -168,58 +133,15 @@ Layer normalization calculates the mean and variance across the feature dimensio
 
 The encoder notebook implements fixed sinusoidal positional encoding:
 
-```text
-PE(pos, 2i)   = sin(pos / 10000^(2i/D))
-PE(pos, 2i+1) = cos(pos / 10000^(2i/D))
-```
+$$
+PE(p,2i)=\sin\left(\frac{p}{10000^{2i/D}}\right),\quad PE(p,2i+1)=\cos\left(\frac{p}{10000^{2i/D}}\right).
+$$
 
 The precomputed encoding is registered as a buffer rather than a trainable parameter, and sliced to match the sequence length. Registered buffers follow device transfers and are included in the model state by default. This differs from the learned position embeddings used in the attention lab.
 
-### Practical lab — IMDB sentiment classification with transformer encoders
+### Practical lab - IMDB sentiment classification with transformer encoders
 
-The encoder experiment compares an explicitly assembled encoder with PyTorch’s built-in TransformerEncoder. I examined the architecture and planned evaluation; measured accuracy and training outcomes are not available.
-
-The lab requests up to 2,000 training reviews and 500 test reviews from IMDB; labels represent positive or negative sentiment. A custom vocabulary is built only from training texts, capped at 5,000 tokens with minimum frequency two. Special IDs distinguish padding (0), unknown words (1), start (2) and end (3). Reviews are truncated/padded to 256 tokens and loaded in batches of 32.
-
-| Setting | Custom encoder | Built-in encoder |
-|---|---|---|
-| Embedding dimension | 128 | 128 |
-| Number of heads | 8 | 8 |
-| Encoder layers | 2 | 2 |
-| FFN dimension | 512 | 512 |
-| Per-head dimension | 16 | 16 |
-| Position encoding | Fixed sinusoidal | Fixed sinusoidal |
-| Normalization order | Pre-norm | Default post-norm |
-| Dropout | 0.1 at embeddings | 0.1 at embeddings and internal encoder sublayers |
-| Key-padding mask | Not applied | Applied inside attention |
-| Sequence pooling | Unmasked mean | Unmasked mean |
-| Class head | Linear 128 → 2 | Linear 128 → 2 |
-| Training plan | Adam 0.001, CE, five epochs | Adam 0.001, CE, five epochs |
-
-Token embeddings are multiplied by sqrt(128) before adding positions. The custom model uses ModuleList to register two independently instantiated encoder blocks. The built-in wrapper returns sequence memory and its key-padding mask, allowing reuse for other tasks such as a future encoder-decoder system.
-
-For nominal full batches, token IDs have shape (32, 256), embeddings and encoder output (32, 256, 128), pooled representation (32, 128) and logits (32, 2). The classification loss expects those raw logits and integer class labels. During inference, evaluation mode and no-gradient computation are followed by softmax and selection of the predicted class.
-
-The lab narrative reports an illustrative usual accuracy range of 73–76% across its runs, but this is course-provided commentary, not a verified outcome of this experiment. No actual accuracy, loss, convergence time or example sentiment prediction is claimed.
-
-#### Key technical takeaways and suggested improvements
-
-1. **Padding needs consistent treatment.** A key-padding mask prevents valid queries from attending to padding keys, but does not automatically exclude padded query positions from pooling. Both notebook classifiers average all positions, including padding; the custom model also omits attention masking. Mask both the attention and the aggregation, or adopt an appropriate dedicated classification token. Setting padding_idx on an embedding alone does not solve this because positional representations and subsequent transformations can make padded states nonzero.
-2. **Compare architectures fairly.** The custom and built-in models differ in normalization placement, dropout and padding-mask handling. They do not form a controlled implementation-only comparison. Match these settings, seeds, initialization policy, training budget and data splits before attributing accuracy differences to architecture.
-3. **Use a proper validation split.** The notebook's training helper evaluates the nominal test loader over epochs and the narrative suggests selecting the best epoch. A separate validation split should determine checkpoint selection; consult the held-out test only after choices are fixed. A one- or two-point accuracy difference on 500 samples cannot establish statistical equivalence without further analysis.
-4. **Confidence is not calibration.** Softmax probabilities are not automatically reliable estimates of correctness. Evaluate calibration, errors and uncertainty using independent data before using confidence thresholds.
-5. **Maintain device consistency.** The illustrative initial evaluation sends inputs to the detected device but does not explicitly move the custom model there first. On CUDA, the standalone cell may fail with a device mismatch. Place models and tensors on the same device before inference.
-6. **Tokenization is a modeling decision.** The IMDB tokenizer strips non-ASCII letters and punctuation and lowercases. This simplification is poorly suited to multilingual text or tasks where inflection, apostrophes, accents or punctuation carry meaning. Subword tokenizers and language-specific evaluation are important in broader NLP systems.
-7. **Interpretation requires care.** Attention weights help inspect token interactions, but should not be treated as definitive causal explanations of a prediction. As with vision attribution, separate diagnostic visualization from validated evidence.
-
-An illustrative masked pooling operation for a sequence already encoded with correct padding handling:
-
-```python
-valid = (~padding_mask).unsqueeze(-1).to(memory.dtype)
-pooled = (memory * valid).sum(dim=1) / valid.sum(dim=1).clamp_min(1)
-```
-
-These lessons extend the previous DistilBERT request-dispatcher exercise by revealing the architecture beneath a pretrained model. They are also relevant to independently developed text classification, semantic retrieval, multilingual language-assessment and translation pipelines.
+I examined a sentiment classifier built using explicitly assembled encoder blocks and compared its design with PyTorch's TransformerEncoder. Token embeddings, positional encoding and padding masks produce contextual representations, which a classifier maps to positive or negative labels. A useful evaluation would hold tokenization, data splits and training settings fixed so the comparison isolates the architecture.
 
 ### Decoder-only transformers and causal language modeling
 
@@ -227,13 +149,9 @@ A decoder-only network uses masked self-attention, residual connections, normali
 
 During training, a sequence provides next-token targets at every position. The input and target sequences are offset by one token. A causal mask prevents a query at position i from accessing keys at later positions j > i. This makes parallel supervision across positions possible without leaking future target tokens into each query.
 
-```text
-Original: The   cat    chased  the  dog
-Inputs:   The   cat    chased  the
-Targets:  cat   chased the     dog
-```
+For example, the input tokens "The cat chased the" have the shifted targets "cat chased the dog".
 
-For additive masking, the mask is zero on and below the diagonal and negative infinity above it. Adding it to the scaled dot-product scores before softmax gives future positions zero attention weight. The executed notebook demonstrated this explicitly with a 5 × 5 tensor: the first attention row was [1, 0, 0, 0, 0], and the second was approximately [0.2330, 0.7670, 0, 0, 0].
+For additive masking, the mask is zero on and below the diagonal and negative infinity above it. Adding it to the scaled dot-product scores before softmax gives future positions zero attention weight.
 
 The model produces a logit for every vocabulary entry at every input position. With B batches, T tokens and V vocabulary entries, the output shape is (B, T, V). During training, flatten the batch and sequence dimensions for cross-entropy, while ignoring padding targets where applicable. During autoregressive inference, use only the last position's logits to sample or select the next token, append it to the context and repeat.
 
@@ -250,61 +168,13 @@ loss = torch.nn.functional.cross_entropy(
 
 The example assumes a model whose forward method enforces causal attention. This is illustrative rather than an exact copy of the course implementation.
 
-### Practical lab — building a Shakespeare decoder
+### Practical lab - building a Shakespeare decoder
 
-The decoder experiment implements a custom pre-norm decoder block and then builds the training model using a stack of PyTorch TransformerEncoder layers configured with causal masking and key-padding masks. The architecture combines scaled token embeddings, fixed sinusoidal positions, dropout, pre-norm masked attention and FFN blocks, final layer normalization, and vocabulary projection.
+I implemented a decoder-only model using TransformerEncoder layers with causal and padding masks. It used token embeddings, sinusoidal positional encoding, masked attention, a feed-forward network and vocabulary projection. Unlike the earlier single-target model, it predicts all next-token targets in a sequence during training.
 
-A standalone block test retained shape (2, 6, 256). The random input had mean -0.0255 and standard deviation 0.9903; the output had mean -0.0363 and standard deviation 1.0503. This illustrates one well-behaved forward pass but does not establish stable optimization at arbitrary depth. A separate complete decoder test transformed token IDs of shape (2, 8) into vocabulary logits of shape (2, 8, 100).
+The decoder had four layers, eight heads and a 256-dimensional embedding. At inference, sampling from the final position and appending the selected token repeatedly produces a continuation. Temperature controls the sharpness of the probability distribution. The experiment demonstrated autoregressive generation; a held-out perplexity or quality benchmark was not available.
 
-#### Recorded dataset and training configuration
-
-| Setting | Recorded value |
-|---|---:|
-| Corpus | Tiny Shakespeare, 1,115,394 characters |
-| Vocabulary size | 6,000 |
-| Unique corpus tokens | 14,298 |
-| Reported unknown-token rate | 3.4% |
-| Context length | 25 tokens |
-| Total shifted sequences | 293,574 |
-| Training / validation sequences | 264,216 / 29,358 |
-| Batch size | 32 |
-| Training / validation batches | 8,257 / 918 |
-| Embedding dimension | 256 |
-| Attention heads | 8 (32 dimensions per head) |
-| Encoder layers reused as causal blocks | 4 |
-| FFN dimension | 1,024 |
-| Positional encoding capacity | 5,000 positions |
-| Dropout | 0.1 |
-| Model parameters | 6,237,552 |
-| Optimizer / learning rate | Adam / 0.0001 |
-| Loss | Cross-entropy, padding targets ignored |
-| Device | CUDA |
-
-The helper printed vocabulary coverage of 110.2%, an impossible value for an ordinary fraction of token occurrences. The calculation is not available in the notebook and should be audited rather than treated as valid coverage. The reported unknown rate is retained as a logged value, not independently verified.
-
-| Epoch | Recorded average training loss |
-|---:|---:|
-| 1 | 4.4761 |
-| 2 | 3.8728 |
-| 3 | 3.6251 |
-| 4 | 3.4415 |
-| 5 | 3.2798 |
-
-Training loss fell approximately 26.7% across the five epochs. Although the helper created a validation loader, the training call does not pass it; no validation loss or held-out perplexity is recorded. The model learned from a larger number of next-token predictions per window than the previous single-target attention model, but the experiments differ in vocabulary, architecture, batch size, learning rate and supervision, so their loss values cannot establish a controlled performance ranking.
-
-The final generation used the prompt “To be or not,” followed by autoregressive sampling at temperature 0.3 with a configured maximum length of 100. The saved output resembles theatrical dialogue, with short questions, speaker labels and punctuation, but it contains awkward and inconsistent phrases. This is qualitative evidence of learned corpus structure, not proof of coherent language understanding or accurate quotation.
-
-#### Key technical takeaways
-
-- **Causal structure matters at training time.** Without a future mask, a position can read tokens it is meant to predict, producing misleadingly low loss. Test that changing later tokens leaves earlier logits unaffected in evaluation mode.
-- **Padding and causality are different constraints.** A causal mask blocks future positions; a key-padding mask excludes padding tokens; the loss ignores padding targets. Audit the mask types and fully blocked rows, especially when left-padding prompts, to prevent numerical problems.
-- **Parallel training does not mean parallel autoregressive generation.** The model trains across sequence positions simultaneously, but standard generation must feed selected tokens back sequentially. KV caching is a later inference optimization, not used or benchmarked in this notebook.
-- **Context capacity is not training coverage.** The sinusoidal table supports 5,000 positions, but the model was trained on sequences of length 25. This does not demonstrate reliable long-context behavior. Naive attention memory grows quadratically with sequence length.
-- **Split text before windowing.** A validation dataset created from overlapping windows may share near-identical context with training data if split randomly after window construction. The helper's splitting logic is not verified here. A contiguous or document-level held-out split and train-only vocabulary provide stronger evaluation.
-- **Compare generation with appropriate metrics.** Use held-out cross-entropy/perplexity and diverse qualitative prompts, with a controlled decoding configuration. Temperature changes the probability distribution used in sampling; it cannot repair insufficient model knowledge.
-- **Architectural reuse is powerful.** The same basic encoder-layer machinery becomes a decoder-only language model when paired with causal masks and shifted next-token targets. The training objective, masking and output head are as important as the layer definitions.
-
-### Encoder-decoder transformers — sequence-to-sequence learning
+### Encoder-decoder transformers - sequence-to-sequence learning
 
 An encoder-decoder Transformer combines bidirectional analysis of the source sequence with causal generation of a separate target sequence. Unlike the decoder-only language model above, the target-side decoder has a dedicated cross-attention sublayer.
 
@@ -314,74 +184,19 @@ An encoder-decoder Transformer combines bidirectional analysis of the source seq
 | Decoder masked self-attention | Target states | Target states | Current and earlier non-padding target positions |
 | Decoder cross-attention | Contextual target states | Encoder memory | All non-padding source positions |
 
-For source length S and target length T, the cross-attention score matrix has shape T × S per sample and head. It need not be square. The attention weights are obtained from the scaled query-key dot product followed by softmax; multiplying by the values produces the contextual update. Residual connections, normalization and position-wise feed-forward layers refine the representations. A decoder layer for an encoder-decoder model has two attention sublayers; an encoder layer has one.
+For source length S and target length T, the cross-attention score matrix has shape T x S per sample and head. It need not be square. The attention weights are obtained from the scaled query-key dot product followed by softmax; multiplying by the values produces the contextual update. Residual connections, normalization and position-wise feed-forward layers refine the representations. A decoder layer for an encoder-decoder model has two attention sublayers; an encoder layer has one.
 
-```text
-English tokens → embedding + position signal → encoder → source memory
-                                                            ↓
-German prefix → embedding + position signal → causal self-attention
-                                                            ↓
-                                                     cross-attention
-                                                            ↓
-                                                feed-forward + output head
-                                                            ↓
-                                                German vocabulary logits
-```
+The encoder processes the English sequence into contextual memory. The decoder uses masked self-attention on the German prefix and cross-attention to the encoder memory before projecting to German vocabulary logits.
 
 Source padding masks prevent attention to padded source keys, and target padding masks exclude padded target keys. The causal target mask prevents future-token leakage. Cross-attention does not need a causal source mask: the source is known before translation starts. Its padding mask must still be passed through.
 
 Training uses teacher forcing: given a target sequence beginning with a start marker, input tokens and target labels are shifted by one. Cross-entropy is calculated from raw vocabulary logits, ignoring padding indices. During inference, an initial start token is repeatedly extended by a predicted token until the end marker or a length limit. A decoder-only model can also perform translation via prompting, but encoder-decoder models provide an explicit, reusable source representation.
 
-#### Practical assignment — English–German translation system
+#### Practical assignment - English-German translation system
 
-The translation experiment combines source encoding, target decoding and their end-to-end integration.
+I selected English-to-German translation and worked with a corpus of roughly 320,000 sentence pairs. The model used separate source and target vocabularies, positional encoding, three encoder layers and three decoder layers with a shared embedding dimension. Padding masks prevent attention to padded tokens, while the causal mask prevents the decoder from reading future target tokens.
 
-The lab is a configurable bilingual translation framework rather than a single multilingual model. German was selected as the target language.
-
-| Data and training setting | Recorded value |
-|---|---:|
-| Available English–German pairs | 320,340 |
-| Pairs prepared (first capped subset) | 150,000 |
-| Training / validation pairs | 135,000 / 15,000 |
-| English vocabulary | 7,727 |
-| German vocabulary | 11,976 |
-| Minimum token frequency | 2 |
-| Maximum padded sequence length | 40 |
-| Batch size | 64 |
-| Training / validation batches | 2,110 / 235 |
-| Random seed | 42 |
-| Embedding/model dimension | 256 |
-| Attention heads | 8 (32 dimensions per head) |
-| Encoder / decoder depth | 3 / 3 |
-| Feed-forward dimension | 512 |
-| Dropout | 0.1 |
-| Optimizer / initial LR | Adam / 0.001 |
-| Objective | CrossEntropyLoss(ignore_index=0) |
-| Configured training epochs | 2 |
-| Execution device | CUDA |
-
-The separate vocabularies use padding, unknown, start and end tokens, with padding at index zero. Token indices are embedded and combined with sinusoidal positional information. The fixed positional encoding is a registered buffer, not a trainable parameter. The decoder additionally scales target embeddings by the square root of the model dimension, as specified by the exercise hints.
-
-The architecture uses native PyTorch TransformerEncoderLayer, TransformerEncoder, TransformerDecoderLayer and TransformerDecoder components. Its wrapper routes encoder memory and source padding metadata into the decoder. Output projection maps each 256-dimensional decoder state to a vector of German vocabulary logits. The logits are not themselves probabilities.
-
-| Architecture verification | 5,000-token illustrative vocabularies | Actual German run |
-|---|---:|---:|
-| Encoder | 2,861,312 | 3,559,424 |
-| Decoder | 4,937,352 | 8,516,040 |
-| **Total trainable parameters** | **7,798,664** | **12,075,464** |
-
-The real vocabulary sizes increase parameter count by approximately 54.84% relative to the illustrative model. The decoder accounts for approximately 70.52% of the actual parameters, due to cross-attention, larger target vocabulary and the output projection. These counts match the logged architecture summaries.
-
-| Forward-pass tensor | Recorded shape |
-|---|---|
-| Source token indices | [64, 40] |
-| Target prefix indices | [64, 39] |
-| Encoder memory (derived) | [64, 40, 256] |
-| Output logits | [64, 39, 11976] |
-
-The notebook confirms that the last output dimension matches the German vocabulary. The example expected output of 11,603 corresponds to a different vocabulary, not a defect. The actual forward pass produces 29,892,096 logits (approximately 114 MiB at FP32 before considering other allocations).
-
-The first recorded epoch yielded training loss **2.412** and validation loss **1.589**. No final translation quality metric or generated translation examples are available, so these intermediate losses do not establish translation quality.
+The instantiated model had about 12 million trainable parameters. For a batch of 64 source sequences of length 40, the decoder received 39 target positions and produced logits over roughly 12,000 German vocabulary entries at each position. This was a useful exercise in tracking tensor dimensions across components. Training quality would need to be assessed with held-out translations, not just a successful forward pass.
 
 #### Key technical takeaways and limitations
 

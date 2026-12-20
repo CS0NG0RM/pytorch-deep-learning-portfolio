@@ -2,7 +2,7 @@
 
 My focus here was on understanding how convolutional architectures are built, how their representations change with depth and how pretrained weights can be adapted.
 
-[Documentation index](README.md) · [Portfolio overview](../README.md)
+[Back to portfolio overview](README.md)
 
 ## CNNs and debugging
 
@@ -17,7 +17,7 @@ CNN building blocks:
 - Dropout and augmentation: help reduce overfitting.
 - Batch normalization: normalizes intermediate features using training statistics and learned affine parameters.
 
-The nature-classifier lab recorded a best validation accuracy of approximately 80% at epoch 13, with final accuracy of 79.56% and loss 0.6369 after 15 epochs. A later assignment used custom CNNs for AI-generated versus real image classification. The available record supports the architectural and debugging work, but I have not reconstructed a verified final score for that assignment here.
+I used a small CNN for nature-image classification, then explored image authenticity classification. The main focus was on understanding convolutional architectures and debugging their training behavior.
 
 Debugging principles:
 
@@ -46,45 +46,39 @@ Classification returns image-level labels; object detection additionally estimat
 
 Freezing a parameter with `requires_grad=False` stops gradient-based updates to it. This does not automatically make batch-normalization buffers immutable; the mode of frozen modules also matters when strict feature extraction is required.
 
-In a MobileNetV3 Small digit experiment, feature extraction reached 82.60%, partial fine-tuning 84.00%, and full fine-tuning 78.14%. These runs were sequential and do not provide a controlled causal comparison of strategies.
+I compared feature extraction, partial fine-tuning and full fine-tuning. The amount of training data and the similarity to the pretraining domain influence which strategy is most appropriate.
 
-The second FakeFinder assignment used a MobileNetV3 Large pretrained backbone with a balanced dataset of 5,000 training and 1,000 validation examples. Its recorded one-epoch evaluation produced 85.3% accuracy, 85.36% precision, 85.3% recall and 0.3356 loss. All five local exercise tests passed. This suggests the value of pretrained representations for this exercise, but is not evidence that synthetic-image detection generalizes to arbitrary image generators.
+An adapted MobileNetV3 achieved around 85% validation accuracy on a curated real-versus-generated image dataset. That is not evidence that the classifier generalizes to arbitrary image generators.
 
-### ResNet — residual learning
+### ResNet - residual learning
 
 Deep networks can be difficult to optimize because gradients pass through many transformations. Residual blocks introduce an identity or projection path.
 
-```text
-x ─── F(x) ───┐
-└───────────── + ── output
-```
+A residual block passes the input through a learned transformation and adds the original input back to the result.
 
 In its simplest form:
 
-```text
-y = F(x) + x
-dy/dx = dF(x)/dx + I
-```
+$$
+y=F(x)+x,\qquad \frac{\partial y}{\partial x}=\frac{\partial F(x)}{\partial x}+I.
+$$
 
-The additive identity term provides a more direct route for backward gradients. It does not guarantee that gradients never vanish. If the main path changes the channel count or spatial resolution, the shortcut needs an appropriate projection so the shapes can be added. In common implementations, a 1 × 1 convolution with the corresponding stride handles this alignment.
+The additive identity term provides a more direct route for backward gradients. It does not guarantee that gradients never vanish. If the main path changes the channel count or spatial resolution, the shortcut needs an appropriate projection so the shapes can be added. In common implementations, a 1 x 1 convolution with the corresponding stride handles this alignment.
 
-Residual learning allows a block to refine an existing representation rather than reconstruct all the information at each stage. The course introduced custom residual blocks and depth scaling. A verified numerical result from the specific ResNet architecture lab was not available at this checkpoint.
+Residual learning allows a block to refine an existing representation rather than reconstruct all the information at each stage. The course introduced custom residual blocks and depth scaling.
 
-### DenseNet — feature reuse through concatenation
+### DenseNet - feature reuse through concatenation
 
 DenseNet extends feature reuse by concatenating earlier and newly learned features rather than adding them. Within a dense block, each layer receives all preceding feature channels.
 
-```text
-x₀ → H₁ → x₁
-[x₀, x₁] → H₂ → x₂
-[x₀, x₁, x₂] → H₃ → x₃
-```
+$$
+x_l=H_l([x_0,x_1,\ldots,x_{l-1}]).
+$$
 
-With initial channels C₀, growth rate k and L layers, the block output has C₀ + Lk channels.
+With initial channels $C_0$, growth rate k and L layers, the block output has $C_0$ + Lk channels.
 
 For the lecture example with four initial channels and growth rate two, the first two layers produce six and eight concatenated channels respectively. Six such layers produce 16 channels; a transition with compression factor 0.5 reduces these to eight before pooling. This gives a concrete view of how feature reuse increases channel count and why transition layers matter for memory and computation.
 
-A typical dense layer contains a 1 × 1 bottleneck followed by a 3 × 3 convolution that produces k new channels. The bottleneck controls the intermediate width, making feature extraction more economical as the concatenated input grows. Transition layers reduce channels through a 1 × 1 convolution and halve spatial resolution with average pooling.
+A typical dense layer contains a 1 x 1 bottleneck followed by a 3 x 3 convolution that produces k new channels. The bottleneck controls the intermediate width, making feature extraction more economical as the concatenated input grows. Transition layers reduce channels through a 1 x 1 convolution and halve spatial resolution with average pooling.
 
 | ResNet | DenseNet |
 |---|---|
@@ -97,18 +91,9 @@ DenseNet can improve feature reuse and gradient access, but retaining and concat
 
 #### Land-use image classification
 
-The DenseNet lab used UC Merced imagery: 2,100 images across 21 classes, split 1,680/420 for training/validation. Images were resized to 224 × 224, batch size 32, Adam learning rate 0.001, mixed FP16 and seed 42.
+I compared a custom DenseNet with an adapted pretrained DenseNet-121 on aerial land-use images. The pretrained network performed better in this exercise despite a shorter training run. The useful lesson was that pretrained features can reduce how much data and computation a new classifier needs, although the two runs were not a controlled comparison.
 
-The custom architecture followed a DenseNet-121-style configuration with block depths (6, 12, 24, 16), growth rate 32, initial width 64, bottleneck multiplier 4 and compression factor 0.5.
-
-| Model | Training epochs | Recorded validation accuracy | Recorded validation loss |
-|---|---:|---:|---:|
-| Custom DenseNet | 20 | 76.90% | 0.8011 |
-| Pretrained DenseNet-121, classifier adaptation | 5 | 86.90% | 0.5269 |
-
-The pretrained model improved validation accuracy by ten percentage points in this recorded comparison. Fewer epochs does not establish a lower wall-clock runtime. Individual classes behaved differently: freeway accuracy rose from 40% to 85%, and agricultural imagery from 55% to 95%, while buildings fell from 80% to 60%.
-
-### MobileNet — efficient inverted residual blocks
+### MobileNet - efficient inverted residual blocks
 
 Mobile architectures reduce computational cost by separating spatial convolutions from channel transformations.
 
@@ -116,13 +101,9 @@ A standard convolution with kernel size K, input channels C and output channels 
 
 The assignment implemented a simplified MobileNetV2-inspired block:
 
-```text
-Input → 1×1 expansion → 3×3 depthwise convolution → 1×1 projection
-  └──────────── identity or projection shortcut ────────────────┘
-                                addition → ReLU
-```
+The main path expands channels with a 1 x 1 convolution, applies spatial depthwise convolution and projects to the output width. A compatible shortcut is added to the main path, followed by ReLU in the exercise implementation.
 
-The architecture is narrow → wide → narrow, expanding hidden channels before spatial filtering. A depthwise convolution sets the number of groups to the number of input channels. Projection back to a narrower width is linear apart from batch normalization.
+The architecture is narrow -> wide -> narrow, expanding hidden channels before spatial filtering. A depthwise convolution sets the number of groups to the number of input channels. Projection back to a narrower width is linear apart from batch normalization.
 
 This assignment's implementation differs from original MobileNetV2: it uses a projection shortcut when shapes differ and applies a final ReLU after addition.
 
@@ -132,11 +113,11 @@ The complete backbone was assembled from a stem and three inverted residual bloc
 
 | Stage | Output shape (excluding batch) |
 |---|---|
-| Input | 3 × 64 × 64 |
-| Stem | 16 × 32 × 32 |
-| Block 1 | 24 × 16 × 16 |
-| Block 2 | 32 × 8 × 8 |
-| Block 3 | 64 × 4 × 4 |
+| Input | 3 x 64 x 64 |
+| Stem | 16 x 32 x 32 |
+| Block 1 | 24 x 16 x 16 |
+| Block 2 | 32 x 8 x 8 |
+| Block 3 | 64 x 4 x 4 |
 
 The backbone had 32,584 trainable parameters. Global adaptive average pooling converts its final spatial representation to a 64-dimensional vector, which can be used by a classification head or an embedding-based retrieval system.
 

@@ -2,7 +2,7 @@
 
 I learned that model quality depends on the way data is represented, split, transformed and delivered to the training loop.
 
-[Documentation index](README.md) · [Portfolio overview](../README.md)
+[Back to portfolio overview](README.md)
 
 ## Data management and reliable datasets
 
