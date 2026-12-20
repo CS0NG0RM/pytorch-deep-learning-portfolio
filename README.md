@@ -1,144 +1,77 @@
-# PyTorch Deep Learning Portfolio
+# Technical documentation
 
-## About this repository
+This is the detailed technical record behind my PyTorch learning portfolio. I organized it by capability rather than course chronology. The chapters preserve the mathematics, experiments, illustrative code and limitations of the original journal.
 
-I created this repository to document what I learned throughout the DeepLearning.AI PyTorch for Deep Learning Professional Certificate, connecting the mathematical foundations of neural networks with their implementation, training, optimization and deployment.
+[Back to portfolio overview](../README.md)
 
-My objective was not simply to learn how to use PyTorch or train models with existing architectures. I wanted to understand how these architectures are constructed, how information flows through them, why particular mathematical operations are used, and how design decisions affect both predictive performance and computational efficiency.
+## Chapters
 
-This repository is a technical learning record that brings together theoretical explanations, implementation notes, experimental results and engineering observations.
+1. [Tensors, neural networks and classification](01-fundamentals.md)
+2. [Data management and reliable datasets](02-data-management.md)
+3. [Computer vision and custom CNN architectures](03-computer-vision.md)
+4. [Training engineering and experimentation](04-training-engineering.md)
+5. [Similarity learning and image retrieval](05-similarity-learning.md)
+6. [CNN interpretability and receptive fields](06-interpretability.md)
+7. [Diffusion and image generation](07-diffusion.md)
+8. [Transformers and natural language processing](08-transformers-and-nlp.md)
+9. [Model lifecycle, experiment tracking and interoperability](09-model-lifecycle-and-export.md)
+10. [Model compression and quantization](10-model-compression.md)
+11. [Case study: optimizing a street-classification model](11-smart-fleet-case-study.md)
+12. [Experiment ledger and engineering lessons](12-experiments-and-engineering-lessons.md)
 
-## What I learned
+## Progress and scope
 
-### Mathematical foundations and neural networks
+| Course | Status at checkpoint | Topics |
+|---|---|---|
+| PyTorch: Fundamentals | Completed — 12 December 2026 | Tensors, autograd, regression, classification, datasets, CNNs and debugging |
+| PyTorch: Techniques and Ecosystem Tools | Completed — 14 December 2026 | Hyperparameter optimization, TorchVision, transfer learning, NLP and efficient training |
+| PyTorch: Advanced Architectures and Deployment | 91% — in progress (last dashboard reading) | Custom architectures, vision, generative AI, Transformers, translation, lifecycle management, interoperability, pruning and quantization |
+| **Professional certificate** | **97% overall (last dashboard reading)** | Certificate series not yet completed |
 
-I started with tensor operations, linear algebra, automatic differentiation, gradient descent and backpropagation.
+The first two course certificates display course durations of 24h15m and 33h01m respectively. These are certificate-listed durations, not a measurement of my personal study time. The third course dashboard recorded 48 of 53 required lessons and 6 of 8 graded assessments completed at the last dashboard reading, before the final Smart Fleet assignment run.
 
-Understanding how gradients propagate through a computational graph helped me connect the mathematical formulation of optimization with its implementation in PyTorch. I explored how loss functions, activation functions, initialization and optimizer selection influence the learning process.
+### Learning objectives
 
-I also worked with regularization, learning rate scheduling, hyperparameter optimization and different approaches to evaluating model generalization.
+- Understand the mathematical and computational foundations of model training.
+- Build neural networks from reusable PyTorch components instead of relying exclusively on prebuilt architectures.
+- Design reliable data pipelines for numerical, image and textual inputs.
+- Evaluate models using appropriate metrics and investigate generalization failures.
+- Adapt pretrained networks to specialized tasks.
+- Improve computational efficiency through profiling, data loading, precision and gradient accumulation.
+- Learn how to inspect internal representations, model predictions and generative inference.
+- Build a foundation for independently developed, reproducible ML systems and eventual deployment.
 
-### Computer vision and custom architectures
+## Technical stack
 
-Rather than treating pretrained models as black boxes, I explored how convolutional neural networks are constructed from individual layers and reusable architectural components.
-
-This included convolutional filters, pooling, receptive fields, residual connections, depthwise separable convolutions and inverted residual blocks.
-
-I worked with architectures such as ResNet, DenseNet and MobileNet, studying their approaches to feature extraction, gradient propagation and parameter efficiency.
-
-One particularly interesting observation was how the receptive field grows across consecutive layers, allowing relatively small convolutional kernels to capture progressively larger and more complex patterns.
-
-### Representation and similarity learning
-
-I explored how neural networks can learn meaningful representations rather than directly predict predefined classes.
-
-Using Siamese networks, embeddings and triplet loss, I studied how models can learn a representation space in which similar inputs are positioned closer together.
-
-This introduced applications beyond classification, including visual search, image retrieval and recommendation systems.
-
-### Model interpretability
-
-I investigated how gradients and internal feature representations can be used to examine a model's predictions.
-
-Through saliency maps, class activation maps and Grad-CAM, I studied the distinction between input-level sensitivity and regional contributions derived from convolutional feature maps.
-
-An important limitation is that these visualizations do not necessarily establish causality or guarantee that a model has learned meaningful representations.
-
-They are useful diagnostic tools, particularly when combined with independent evaluation and error analysis.
-
-### Generative models
-
-I explored diffusion models and the mathematical intuition behind gradually adding noise to data and learning to reverse this process.
-
-Working with Stable Diffusion helped me understand the relationship between latent representations, iterative denoising, text conditioning and image generation.
-
-I also investigated how inference steps, random seeds, guidance parameters and intermediate latent representations influence generated outputs.
-
-### Transformers and natural language processing
-
-I studied the internal components of Transformer architectures, including token embeddings, positional information, multi-head attention, layer normalization and residual connections.
-
-Rather than relying exclusively on pretrained language models, I worked with PyTorch's underlying architectural components to understand how encoder-only, decoder-only and encoder-decoder models differ.
-
-One application was an English-German translation system using an encoder-decoder Transformer with approximately 12.08 million parameters.
-
-This helped me understand how self-attention contextualizes representations, how causal masking prevents future-token leakage and how cross-attention connects source and target sequences.
-
-### Model optimization and deployment
-
-The final part of the certificate focused on preparing trained models for practical use.
-
-I explored serialization, checkpointing, experiment tracking with MLflow, model export through ONNX and optimization through pruning and quantization.
-
-This was particularly interesting because it shifted the focus from predictive accuracy alone toward the computational and operational characteristics of neural networks.
-
-I learned that reducing the number of nonzero parameters does not automatically improve inference speed, and that quantization benefits depend heavily on the underlying architecture, supported operators and execution hardware.
-
-## Selected experimental results
-
-| Experiment | Recorded result |
+| Area | Tools / concepts studied |
 |---|---|
-| ResNet-18 quantization-aware training | 74.7% model size reduction |
-| ResNet-18 CPU inference | 3.28x speedup following INT8 conversion |
-| BLIP dynamic quantization | 65.4% model size reduction |
-| BLIP CPU inference | Approximately 1.99x speedup |
-| CNN unstructured pruning | 50% sparsity without observed accuracy loss |
-| Layer fusion | Maximum numerical difference of 1.12e-8 |
-| English-German translation | 12.08 million parameter Transformer |
+| Core computation | Python, PyTorch, tensors, autograd, `torch.nn`, `torch.optim` |
+| Data engineering | `Dataset`, `DataLoader`, sampling, batching, transformations, device transfers |
+| Computer vision | TorchVision, PIL, CNNs, ResNet, DenseNet, MobileNet, EfficientNet |
+| NLP | Hugging Face Transformers, tokenization, GloVe embeddings, DistilBERT |
+| Model optimization | Optuna, Adam/AdamW, SGD, schedulers, regularization, weighted losses |
+| Training infrastructure | Lightning, DataModules, callbacks, PyTorch Profiler, mixed precision |
+| Evaluation | Accuracy, precision, recall, F1, confusion matrices, retrieval distances |
+| Interpretability | Activation hooks, saliency maps, Grad-CAM, receptive fields |
+| Generative AI | Diffusion, latent space, Hugging Face Diffusers, Stable Diffusion |
+| Experiment tracking | MLflow, Lightning callbacks, metrics, model checkpoints, artifacts and run queries |
+| Deployment preparation | PyTorch serialization, metadata, ONNX graph export, ONNX Runtime, TensorFlow SavedModel conversion, unstructured/structured/global pruning, static/dynamic PTQ and QAT (including completed quantization experiments) |
 
-These results come from individual coursework experiments and should be interpreted within their respective datasets, execution environments and evaluation conditions.
-
-## An example of the engineering trade-offs
-
-In the final model optimization assignment, I compared different approaches to improving the efficiency of a ResNet-18 street classification model.
-
-| Optimization | Observed outcome |
-|---|---|
-| Unstructured pruning | Preserved accuracy at 50% sparsity, but increased inference latency |
-| Dynamic linear quantization | Preserved accuracy, but did not improve inference speed |
-| Layer fusion | Preserved numerical behavior on the verification inputs |
-| Quantization-aware training | Reduced model size from 42.72 MB to 10.79 MB |
-
-Following quantization-aware training and INT8 conversion, average CPU inference latency decreased from 791.0 ms to 240.9 ms per batch.
-
-The corresponding speedup was:
-
-$$
-S = \frac{791.0}{240.9} \approx 3.28
-$$
-
-What I found particularly useful was that not every optimization produced a positive result.
-
-Pruning introduced sparsity without physically reducing the dimensions of the weight tensors. Similarly, dynamic quantization only affected the final linear classifier, leaving the computationally expensive convolutional backbone in floating-point precision.
-
-These observations reinforced the importance of understanding an architecture before selecting an optimization technique and measuring actual performance rather than assuming theoretical improvements will translate directly into deployment benefits.
-
-## Technology stack
-
-- Python
-- PyTorch and TorchVision
-- PyTorch Lightning
-- Hugging Face Transformers and Diffusers
-- ONNX and ONNX Runtime
-- MLflow
-- Optuna
-- NumPy
-- Matplotlib
-
-## Broader perspective
-
-My interest in deep learning extends beyond model development itself.
-
-I am particularly interested in how machine learning models interact with data pipelines, computing infrastructure and larger information systems.
-
-A model that performs well experimentally still needs reliable data, appropriate deployment infrastructure, version management, monitoring and reproducible evaluation before it can become a dependable component of a real-world system.
-
-This repository represents a step toward developing that broader understanding of applied AI and model engineering.
 
 ## Attribution and reproducibility
 
-This repository is based on the DeepLearning.AI PyTorch for Deep Learning Professional Certificate.
+**Course:** DeepLearning.AI, *PyTorch for Deep Learning* Professional Certificate. The coursework, datasets, model weights, notebook templates and graded tasks belong to their respective creators and providers. The technical explanations here are original summaries based on my learning record, prepared with AI assistance.
 
-Course-provided datasets, architectures and exercises belong to their respective creators. The documentation and experimental interpretations were prepared with AI assistance as part of my learning process.
+The results were compiled from course transcripts, the earlier learning journal, recorded notebook outputs and the conversation's grading feedback. Representative notebook sources include:
 
-Recorded experimental results are distinguished from independently reproduced implementations. Where evaluation was limited, I document those limitations rather than presenting coursework benchmarks as production-validated outcomes.
+- Course 1: the tensor, MNIST/EMNIST, data-management, nature-CNN and debugging labs and module assignments.
+- Course 2: tuning/metrics, schedulers, Optuna, TorchVision, transfer learning, tokenization, embeddings, text classification, DataLoader, profiling and optimization labs.
+- Course 3: Siamese network and DenseNet labs, fashion classification/visual search assignment, the CNN visualization and saliency/activation-map notebooks, and the executed Stable Diffusion/DDPM notebook, and the fruit quality inspection and generation assignment (C3M2), and the self-attention, encoder and decoder labs (C3M3), the English–German translation assignment (C3M3_Assignment.ipynb), and the executed MLflow/Lightning CIFAR-10 lab (C3_M4_Lab_1_mlflow.ipynb). The ONNX section includes the executed export and cross-framework conversion lab (C3_M4_Lab_2_onnx.ipynb); the pruning section includes the executed final comparison (C3_M4_Lab_3_pruning (1).ipynb), and the quantization and QAT section combines the supplied lectures and illustrative calculations with the completed CNN and BLIP experiments (C3_M4_Lab_4_quantization (3).ipynb). The Smart Fleet capstone section uses the supplied StreetClassifier exercise descriptions, code excerpts and execution logs from the conversation; the final grader result has not been supplied.
+
+The notebook training and inference runs were not independently rerun for this document. The Stable Diffusion seed comparison was independently checked against the embedded image pixels, as were the ONNX and TensorFlow prediction grids. It is not a complete executable repository and contains only illustrative code. Recorded results are identified where evidence was available; absent outputs, unresolved grading issues and upcoming work are not treated as verified achievements.
+
+Before public publication, review the applicable course terms, dataset and model licences. Do not upload course-provided graded solutions, private notebooks, restricted datasets or pretrained weights without permission. A public portfolio should contain independent implementations, appropriately attributed resources and honest descriptions of AI assistance and experimental limitations.
+
+---
+
+*Checkpoint recorded 20 December 2026. Learning and validation continue.*
