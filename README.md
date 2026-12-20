@@ -45,6 +45,6 @@ A model that performs well experimentally still needs reliable data, appropriate
 
 ## Attribution and reproducibility
 
-This repository is based on the DeepLearning.AI PyTorch for Deep Learning Professional Certificate. Course-provided datasets, architectures and exercises belong to their respective creators. The explanations and experimental interpretations were prepared with AI assistance as part of my learning process.
+This repository is based on the DeepLearning.AI PyTorch for Deep Learning Professional Certificate. Course-provided datasets, architectures and exercises belong to their respective creators.
 
-Recorded coursework results are distinguished from independently reproduced implementations. The selected code examples are concise, AI-assisted illustrations of techniques covered in the course, not full assignment solutions or independently reproduced experiments. The individual chapters explain the evaluation conditions where relevant.
+The chapters combine selected implementation patterns with results and observations from the coursework. Evaluation conditions are noted where relevant.

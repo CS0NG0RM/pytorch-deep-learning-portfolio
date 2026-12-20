@@ -115,7 +115,7 @@ The course's example export workflow is:
 5. Create an ONNX Runtime inference session, discover input names and supply preprocessed NumPy arrays.
 6. Verify exported predictions and measure performance on the intended hardware.
 
-Illustrative export code:
+ONNX export:
 
 ```python
 model.eval()
@@ -135,7 +135,7 @@ torch.onnx.export(
 )
 ```
 
-Export arguments vary by exporter generation and runtime version. This is the lesson-style interface, not a claim about the latest recommended API. Operator sets specify operator definitions and semantics. Constant folding precomputes eligible constant expressions, whereas dynamic axes allow designated dimensions, such as batch size, to vary. Dynamic input shapes must actually be supported by the model operators and runtime.
+Export arguments vary by exporter generation and runtime version. Operator sets specify operator definitions and semantics. Constant folding precomputes eligible constant expressions, whereas dynamic axes allow designated dimensions, such as batch size, to vary. Dynamic input shapes must actually be supported by the model operators and runtime.
 
 ```python
 import onnxruntime as ort

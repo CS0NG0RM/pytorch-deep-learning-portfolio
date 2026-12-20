@@ -49,7 +49,7 @@ loss_fn = nn.TripletMarginLoss(margin=0.5, p=2)
 loss = loss_fn(embed(anchor), embed(positive), embed(negative))
 ```
 
-Here the backbone returns a pooled feature vector per image. The normalized embeddings are used for this illustrative triplet objective; all three branches update the same backbone.
+Here the backbone returns a pooled feature vector per image. The triplet objective uses normalized embeddings, and all three branches update the same backbone.
 
 #### Signature verification experiment
 

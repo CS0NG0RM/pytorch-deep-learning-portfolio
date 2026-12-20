@@ -175,7 +175,7 @@ with torch.no_grad():
 quantized = quant.convert(prepared, inplace=False)
 ```
 
-This illustrative code assumes the model implements quantization boundaries, fusion and compatible modules, and the selected CPU backend is supported. It follows the API demonstrated in the lesson rather than asserting the latest recommended API.
+This eager-mode workflow assumes the model implements quantization boundaries, fusion and compatible modules, and the selected CPU backend is supported.
 
 Calibration is not model training. Observers track characteristics of activation distributions, such as min/max or histograms, to estimate useful scales and zero points. Calibration inputs must be representative of deployment data but separate from an independent held-out test set. Outliers, distribution shifts and clipping can degrade accuracy; static scales are fixed unless the model is recalibrated.
 
@@ -249,7 +249,7 @@ qat_model.cpu().eval()
 int8_model = quant.convert(qat_model, inplace=False)
 ```
 
-The code is illustrative and assumes any required QAT-specific fusion has already been done. Actual observer-freezing schedules, device support and conversion requirements depend on the implementation.
+This workflow assumes that any required QAT-specific fusion has already been done. Actual observer-freezing schedules, device support and conversion requirements depend on the implementation.
 
 | Characteristic | Dynamic PTQ | Static PTQ | QAT |
 |---|---|---|---|

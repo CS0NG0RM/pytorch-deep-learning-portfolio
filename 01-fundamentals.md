@@ -30,7 +30,7 @@ For one example with input 2, target 5, initial weight 1 and fixed bias 0, the p
 
 A particularly important debugging example was subtracting a target of shape `(32,)` from a prediction of shape `(32, 1)`. Broadcasting can silently produce a `(32, 32)` matrix rather than 32 paired errors. Shape compatibility is not the same as semantic correctness.
 
-An illustrative minimal training pattern:
+A basic regression training loop:
 
 ```python
 import torch
@@ -49,8 +49,6 @@ def train_batch(features, targets):
     optimizer.step()
     return loss.item()
 ```
-
-This is a standalone illustrative pattern.
 
 ### Practical work: travel-time prediction
 

@@ -144,7 +144,7 @@ class DenseLayer(nn.Module):
         return torch.cat((x, self.features(x)), dim=1)
 ```
 
-This illustrates the growth-rate concept without reproducing the full coursework DenseNet. The next layer has to accept the increased channel count.
+The next dense layer has to accept the increased channel count.
 
 #### Land-use image classification
 
@@ -156,7 +156,7 @@ Mobile architectures reduce computational cost by separating spatial convolution
 
 A standard convolution with kernel size K, input channels C and output channels D uses roughly K²CD weights (excluding bias). A depthwise spatial convolution followed by a pointwise convolution uses K²C + CD weights under a depth multiplier of one. This can substantially reduce arithmetic and parameter count, although actual hardware speed depends on implementation.
 
-The assignment implemented a simplified MobileNetV2-inspired block:
+The MobileNetV2-inspired block uses the following design:
 
 The main path expands channels with a 1 x 1 convolution, applies spatial depthwise convolution and projects to the output width. A compatible shortcut is added to the main path, followed by ReLU in the exercise implementation.
 

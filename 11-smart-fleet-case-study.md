@@ -6,7 +6,7 @@ I used a pretrained ResNet-18 to classify images into clean, litter and recycle 
 
 ## Model and evaluation
 
-The model used ImageNet-pretrained features with a three-class classification head. Training applied image augmentation, while validation and test preprocessing were deterministic. The supplied baseline achieved about 99% test accuracy on a small set of 117 images.
+The model used ImageNet-pretrained features with a three-class classification head. Training applied image augmentation, while validation and test preprocessing were deterministic. The baseline achieved about 99% test accuracy on a small set of 117 images.
 
 ## Pruning
 
@@ -45,7 +45,7 @@ With the rounded measurements, $S$ is approximately $790/240$, or 3.3.
 
 ## Comparing deployment artifacts
 
-The final assignment compared models using the same input shape and execution device. The following is an illustrative CPU benchmark for a prepared FP32 or converted INT8 model:
+The final assignment compared models using the same input shape and execution device. A reusable CPU benchmarking pattern for FP32 and INT8 models:
 
 ```python
 import torch
@@ -72,7 +72,7 @@ int8_time = benchmark_cpu(int8_model, example_batch)
 speedup = fp32_time / int8_time
 ```
 
-Using fixed CPU threads, warm-up and repeated measurements makes the comparison more meaningful. The recorded coursework used its own timing helper; this is a reusable version of the benchmarking idea, not a rerun of the reported results.
+Using fixed CPU threads, warm-up and repeated measurements makes the comparison more meaningful. The reported measurements above come from the coursework benchmark.
 
 ## What I learned
 

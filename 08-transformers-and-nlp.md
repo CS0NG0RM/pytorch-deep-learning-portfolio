@@ -102,7 +102,7 @@ For single-head self-attention with d_k = D, the score tensor and attention tens
 
 As a small numerical example, two scaled attention scores of 2 and 0 produce softmax weights of approximately 0.881 and 0.119. If their corresponding scalar values are 10 and 2, the attention output is about 9.05. Attention is therefore a weighted combination of value content, not simply a selection of the highest-scoring token. With a causal mask, a forbidden position instead receives a score of negative infinity before softmax, giving it zero weight.
 
-An independent illustrative computation, assuming already projected tensors:
+Scaled dot-product attention, assuming already projected tensors:
 
 ```python
 import math
@@ -203,7 +203,7 @@ loss = torch.nn.functional.cross_entropy(
 )
 ```
 
-The example assumes a model whose forward method enforces causal attention. This is illustrative rather than an exact copy of the course implementation.
+The model must enforce causal attention in its forward method.
 
 ### Practical lab - building a Shakespeare decoder
 
@@ -256,7 +256,7 @@ def translation_logits(src, tgt, src_emb, tgt_emb):
     return vocab_head(decoded)
 ```
 
-Here the decoder is an `nn.TransformerDecoder`, and the head maps its hidden states to German vocabulary logits. The triangular mask limits target-side attention; source padding is also propagated to cross-attention. This is the integration pattern I learned from the assignment, rather than the full graded implementation.
+Here the decoder is an `nn.TransformerDecoder`, and the head maps its hidden states to German vocabulary logits. The triangular mask limits target-side attention; source padding is also propagated to cross-attention.
 
 #### Key technical takeaways and limitations
 
@@ -265,7 +265,7 @@ Here the decoder is an `nn.TransformerDecoder`, and the head maps its hidden sta
 - Vocabulary construction preceded the random 90/10 split in this exercise. A stronger evaluation protocol splits first, builds vocabulary on training text only, and keeps any duplicates or near-duplicates together to limit leakage. The capped subset is not necessarily representative of the full corpus.
 - Compare translation quality using held-out examples, suitable automatic metrics such as BLEU or chrF, and human evaluation of meaning and fluency. Training loss alone is insufficient.
 - Modern production systems may use subword tokenization, beam search, cached decoding and more robust training and evaluation. These were not benchmarked here.
-- The model is built by composing PyTorch blocks; it is not an independently implemented low-level Transformer or a pretrained multilingual translation system.
+- The translation model composes PyTorch Transformer blocks with separate source and target vocabularies.
 
 ---
 

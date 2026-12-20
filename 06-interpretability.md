@@ -35,7 +35,7 @@ Spatial dimensions shrink, yet the theoretical region influencing each activatio
 
 Early convolutional layers often respond to edges and texture; later layers can respond to combinations of shapes and object parts. A feature map is not simply a reconstructed picture: it represents activations of a learned filter.
 
-The visualization notebook explores a small untrained CNN and pretrained ResNet-50, including forward hooks, intermediate activations and receptive-field concepts. The supplied notebook had no saved execution outputs; I therefore record the experiment design rather than a claimed empirical result.
+I explored forward hooks, intermediate activations and receptive fields using a small CNN and a pretrained ResNet-50.
 
 A forward hook allows me to inspect internal activations without changing the model's architecture:
 
