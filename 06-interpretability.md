@@ -37,6 +37,31 @@ Early convolutional layers often respond to edges and texture; later layers can 
 
 The visualization notebook explores a small untrained CNN and pretrained ResNet-50, including forward hooks, intermediate activations and receptive-field concepts. The supplied notebook had no saved execution outputs; I therefore record the experiment design rather than a claimed empirical result.
 
+A forward hook allows me to inspect internal activations without changing the model's architecture:
+
+```python
+import torch
+
+def capture_features(model, layer, image):
+    features = []
+
+    def store(module, inputs, output):
+        features.append(output.detach())
+
+    handle = layer.register_forward_hook(store)
+    try:
+        model.eval()
+        with torch.no_grad():
+            model(image)
+    finally:
+        handle.remove()
+    return features[-1]
+
+maps = capture_features(model, model.layer4, image)
+```
+
+In this ResNet example the captured tensor contains the final spatial feature maps. The hook is removed after the forward pass to avoid accumulating unwanted state.
+
 ### Saliency maps - input sensitivity
 
 A saliency map measures how a selected class score responds locally to changes in the input pixels. Instead of calculating derivatives only for learned parameters, PyTorch can differentiate the model score with respect to the input tensor itself.
@@ -86,6 +111,26 @@ Workflow:
 8. Overlay it on the image and remove hooks when finished.
 
 In the ResNet-50 example, the late feature tensor has 2,048 channels at 7 x 7 spatial resolution for a 224 x 224 input. For batched tensors in NCHW layout, gradients are averaged across the height and width dimensions, typically dims (2, 3). The weights and activations then combine into one class-specific map. Interpolation smooths the heatmap visually but does not restore lost spatial detail.
+
+The fruit-inspection assignment also introduced a simpler CAM based on the weights of the final classifier. For a ResNet with global average pooling, the captured final block output can be combined with the selected class weights without a backward pass:
+
+```python
+import torch.nn.functional as F
+
+@torch.no_grad()
+def class_map(model, image, class_idx):
+    features = capture_features(model, model.layer4, image)[0]
+    weights = model.fc.weight[class_idx]
+    cam = torch.einsum("c,chw->hw", weights, features).relu()
+    cam = cam - cam.min()
+    cam = cam / (cam.max() + 1e-8)
+    return F.interpolate(
+        cam[None, None], size=image.shape[-2:],
+        mode="bilinear", align_corners=False
+    )[0, 0]
+```
+
+This example captures the final block output going into global average pooling, rather than the earlier convolution used in the exercise. It demonstrates the conventional CAM relationship between features and classifier weights; Grad-CAM instead derives the channel weights from gradients.
 
 | Saliency | Grad-CAM |
 |---|---|

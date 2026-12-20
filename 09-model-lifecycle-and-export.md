@@ -31,6 +31,19 @@ restored.eval()
 
 A resumable training checkpoint can preserve the model and optimizer state dictionaries, epoch, validation loss, best metric, scheduler state, random-number-generator state and mixed-precision scaler state where applicable. A seed is not a replacement for full RNG state. Checkpointing supports recovery, rollback, experiment branching and selection of the best-performing model. Model state dictionaries can contain persistent buffers such as running batch-normalization statistics.
 
+For training continuation, the optimizer state is also needed:
+
+```python
+torch.save({
+    "epoch": epoch,
+    "model_state_dict": model.state_dict(),
+    "optimizer_state_dict": optimizer.state_dict(),
+    "loss": float(epoch_loss),
+}, "checkpoint.pt")
+```
+
+This is the basic checkpoint structure from the course. Additional state, such as a scheduler or scaler, should be saved when used.
+
 Versioning should associate each artifact with an architecture configuration, source code commit, dataset version and split, dependency environment, hyperparameters, evaluation metrics, timestamp and artifact integrity information. Keep training checkpoints distinct from validated inference artifacts. A checkpoint saved at a validation hook may not capture every subsequent training transition, such as a scheduler update.
 
 Security is a first-class concern. Unrestricted pickle-based deserialization can execute code on loading. Restricted weight loading reduces that risk but does not make arbitrary third-party artifacts trustworthy. Verify provenance and integrity, use controlled storage and environments, and apply access control and audit logging.
@@ -50,6 +63,21 @@ An experiment groups related model-training attempts; a run represents one attem
 | Model Registry | Explicit registration and version/lifecycle management |
 
 A tracking server allows runs to be searched and compared, and artifacts to be retrieved. Logging a model artifact does not automatically register, approve or deploy the model. Production workflows may add registry-level controls, independent validation and approval gates.
+
+A minimal tracking pattern records a training configuration and validation score against one run:
+
+```python
+import mlflow
+
+mlflow.set_experiment("image-classification")
+with mlflow.start_run():
+    mlflow.log_params({"architecture": "ResNet18", "lr": 1e-3})
+    for epoch, metrics in enumerate(training_history):
+        mlflow.log_metric("val_accuracy", metrics["val_accuracy"], step=epoch)
+    mlflow.log_artifact("weights.pt")
+```
+
+The example assumes an existing training history and saved model file. The actual lab integrated tracking through Lightning callbacks, rather than reconstructing the metrics manually.
 
 #### Practical lab - PyTorch Lightning, CIFAR-10 and MLflow
 

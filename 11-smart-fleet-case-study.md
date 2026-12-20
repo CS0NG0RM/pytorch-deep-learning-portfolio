@@ -43,6 +43,37 @@ $$
 
 With the rounded measurements, $S$ is approximately $790/240$, or 3.3.
 
+## Comparing deployment artifacts
+
+The final assignment compared models using the same input shape and execution device. The following is an illustrative CPU benchmark for a prepared FP32 or converted INT8 model:
+
+```python
+import torch
+from torch.utils.benchmark import Timer
+
+@torch.inference_mode()
+def benchmark_cpu(model, batch):
+    model = model.cpu().eval()
+    batch = batch.cpu()
+
+    def forward():
+        model(batch)
+
+    for _ in range(5):
+        forward()
+
+    timing = Timer(
+        stmt="forward()", globals={"forward": forward}, num_threads=1
+    ).blocked_autorange(min_run_time=1)
+    return timing.median
+
+fp32_time = benchmark_cpu(fp32_model, example_batch)
+int8_time = benchmark_cpu(int8_model, example_batch)
+speedup = fp32_time / int8_time
+```
+
+Using fixed CPU threads, warm-up and repeated measurements makes the comparison more meaningful. The recorded coursework used its own timing helper; this is a reusable version of the benchmarking idea, not a rerun of the reported results.
+
 ## What I learned
 
 Model optimization requires a distinction between the numerical properties of the network and the actual cost of executing it. Pruning and selective dynamic quantization did not speed up this CNN in the recorded tests, whereas broader INT8 conversion produced substantial gains.

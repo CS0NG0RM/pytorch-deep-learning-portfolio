@@ -47,6 +47,22 @@ A seeded generator is stateful; reusing it without resetting advances its random
 
 Intermediate latent states can be decoded for inspection, but those previews are not literal pixel-space diffusion noise. They tend to evolve from abstract structure to more defined imagery.
 
+In the generation lab, resetting the seed allowed me to compare inference settings against the same starting noise.
+
+```python
+import torch
+
+def generate(pipe, prompt, steps, seed=42):
+    generator = torch.Generator(device=pipe.device).manual_seed(seed)
+    return pipe(
+        prompt=prompt,
+        num_inference_steps=steps,
+        generator=generator,
+    ).images[0]
+```
+
+This assumes an already loaded Stable Diffusion pipeline. Recreating the generator on each call helps isolate the effect of changing the step count.
+
 ### Practical lab - Stable Diffusion and pixel-space DDPM
 
 I experimented with seeded image generation, guidance and the number of inference steps. Resetting the random generator is important when comparing a change in one parameter, because otherwise the initial noise changes as well.
@@ -72,6 +88,32 @@ $$
 The hook in the exercise captured an earlier convolution rather than the final pooled input features, so the resulting map is an approximation. The distinction matters when interpreting what a heatmap actually represents.
 
 I also generated a synthetic damaged-fruit image using Stable Diffusion. An end-of-step callback decoded intermediate latents into visible images, illustrating how the denoising process develops structure. Synthetic examples could help with rare defect categories, but their value for training would need to be tested on real, held-out images.
+To inspect the generation process, I can capture selected latent states through the pipeline callback:
+
+```python
+frames = {}
+
+@torch.no_grad()
+def capture_frame(pipeline, step, timestep, state):
+    if step in {0, 9, 24, 49}:
+        latent = state["latents"] / pipeline.vae.config.scaling_factor
+        decoded = pipeline.vae.decode(latent, return_dict=False)[0]
+        frames[step] = pipeline.image_processor.postprocess(
+            decoded, output_type="pil"
+        )[0]
+    return state
+
+# Example for the Stable Diffusion pipeline used in the lab
+result = pipe(
+    prompt="a photograph of a mango",
+    num_inference_steps=50,
+    callback_on_step_end=capture_frame,
+    callback_on_step_end_tensor_inputs=["latents"],
+)
+```
+
+The selected zero-based steps are visualized using the VAE decoder. The callback observes the existing latents and returns the state unchanged, so it does not intentionally alter the denoising trajectory.
+
 
 ---
 

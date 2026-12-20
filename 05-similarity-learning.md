@@ -33,13 +33,31 @@ For example, an anchor-positive distance of 0.4, anchor-negative distance of 0.6
 
 A positive example should ideally be a distinct item with the desired matching relation. Negative examples should reflect meaningful differences rather than trivial shortcuts. Hard-negative selection can provide stronger supervision, but noisy negatives can harm learning.
 
+### Shared embeddings and triplet supervision
+
+The important implementation detail in the Siamese exercises was using one encoder for all comparisons, rather than independent networks.
+
+```python
+from torch import nn
+import torch.nn.functional as F
+
+def embed(images):
+    vectors = backbone(images).flatten(1)
+    return F.normalize(vectors, p=2, dim=1)
+
+loss_fn = nn.TripletMarginLoss(margin=0.5, p=2)
+loss = loss_fn(embed(anchor), embed(positive), embed(negative))
+```
+
+Here the backbone returns a pooled feature vector per image. The normalized embeddings are used for this illustrative triplet objective; all three branches update the same backbone.
+
 #### Signature verification experiment
 
 The signature dataset included 51 identities, 979 genuine and 929 forged samples. The recorded experiment used 4,080 training triplets, 1,020 validation triplets, a 128-dimensional embedding, AdamW at 0.001, a step scheduler, triplet margin 1 and verification threshold 0.8.
 
 The experiment used triplet supervision to investigate signature verification. I would assess such a system using separation between genuine and forged embedding distances, threshold calibration on validation data and verification metrics on an independent test set.
 
-This is an important failure to preserve: a model can execute without error, yet learn little useful structure.
+The key distinction is between a functioning training loop and embeddings that actually separate matching from nonmatching examples.
 
 #### Satellite image change detection
 
@@ -58,6 +76,20 @@ For visual search, the classifier's backbone was copied into a Siamese-style enc
 The retrieval demonstration used a catalog of 276 items. Same-category matching is a limited proxy for style, material or visual equivalence; a meaningful retrieval evaluation would use independent queries and aggregate metrics such as Recall@K or mean average precision.
 
 A synthetic check of 600 sampled triplets verified the expected label relationships. This checks the sampling contract, not retrieval quality on unseen images.
+Once embeddings have been computed, visual search can rank the catalog by similarity instead of training another classifier:
+
+```python
+import torch
+
+def retrieve(query, gallery, k=5):
+    query = F.normalize(query.reshape(1, -1), dim=1)
+    gallery = F.normalize(gallery, dim=1)
+    scores = (gallery @ query.T).squeeze(1)
+    return torch.topk(scores, k=min(k, len(gallery))).indices
+```
+
+For unit-length vectors, the dot product equals cosine similarity. The query image should not also appear in the searchable gallery when evaluating retrieval.
+
 
 ---
 

@@ -32,6 +32,23 @@ The recipe-text classification experiments used 142,915 imbalanced examples. Rec
 
 These results come from lab runs with differing setups; the table is descriptive, not an isolated architecture benchmark.
 
+A simple text classifier can pool embeddings while excluding padding. This example operates on a batch of token IDs, using index zero as padding:
+
+```python
+import torch
+from torch import nn
+
+embedding = nn.Embedding(vocab_size, 128, padding_idx=0)
+head = nn.Linear(128, num_classes)
+
+valid = token_ids.ne(0).unsqueeze(-1)
+vectors = embedding(token_ids)
+pooled = (vectors * valid).sum(dim=1) / valid.sum(dim=1).clamp_min(1)
+logits = head(pooled)
+```
+
+The denominator counts actual tokens rather than the padded sequence length. This prevents a document's representation from changing merely because it shares a batch with a longer document.
+
 ### Transformer fine-tuning
 
 DistilBERT is a compact pretrained transformer with six encoder layers. Its token representations incorporate context through attention. Fine-tuning allows the network to adapt to a specific classification task.
@@ -139,6 +156,26 @@ $$
 
 The precomputed encoding is registered as a buffer rather than a trainable parameter, and sliced to match the sequence length. Registered buffers follow device transfers and are included in the model state by default. This differs from the learned position embeddings used in the attention lab.
 
+The pre-normalization encoder pattern can be expressed using the same PyTorch modules that appeared in the lecture:
+
+```python
+encoder_layer = nn.TransformerEncoderLayer(
+    d_model=256,
+    nhead=8,
+    dim_feedforward=512,
+    batch_first=True,
+    norm_first=True,
+)
+encoder = nn.TransformerEncoder(encoder_layer, num_layers=3)
+
+memory = encoder(
+    token_embeddings + position_embeddings,
+    src_key_padding_mask=token_ids.eq(0),
+)
+```
+
+The embeddings have shape (batch, sequence, 256). The encoder returns the same shape, but with context-dependent representations rather than independent token embeddings.
+
 ### Practical lab - IMDB sentiment classification with transformer encoders
 
 I examined a sentiment classifier built using explicitly assembled encoder blocks and compared its design with PyTorch's TransformerEncoder. Token embeddings, positional encoding and padding masks produce contextual representations, which a classifier maps to positive or negative labels. A useful evaluation would hold tokenization, data splits and training settings fixed so the comparison isolates the architecture.
@@ -197,6 +234,29 @@ Training uses teacher forcing: given a target sequence beginning with a start ma
 I selected English-to-German translation and worked with a corpus of roughly 320,000 sentence pairs. The model used separate source and target vocabularies, positional encoding, three encoder layers and three decoder layers with a shared embedding dimension. Padding masks prevent attention to padded tokens, while the causal mask prevents the decoder from reading future target tokens.
 
 The instantiated model had about 12 million trainable parameters. For a batch of 64 source sequences of length 40, the decoder received 39 target positions and produced logits over roughly 12,000 German vocabulary entries at each position. This was a useful exercise in tracking tensor dimensions across components. Training quality would need to be assessed with held-out translations, not just a successful forward pass.
+
+The translation model brought the masking and attention concepts together. This compact forward-pass example assumes that source and target embeddings (including position information) and the encoder, decoder and output head are already defined for the translation model.
+
+```python
+def translation_logits(src, tgt, src_emb, tgt_emb):
+    src_padding = src.eq(0)
+    tgt_padding = tgt.eq(0)
+    length = tgt.size(1)
+    causal = torch.ones(
+        length, length, dtype=torch.bool, device=tgt.device
+    ).triu(diagonal=1)
+
+    memory = encoder(src_emb, src_key_padding_mask=src_padding)
+    decoded = decoder(
+        tgt_emb, memory,
+        tgt_mask=causal,
+        tgt_key_padding_mask=tgt_padding,
+        memory_key_padding_mask=src_padding,
+    )
+    return vocab_head(decoded)
+```
+
+Here the decoder is an `nn.TransformerDecoder`, and the head maps its hidden states to German vocabulary logits. The triangular mask limits target-side attention; source padding is also propagated to cross-attention. This is the integration pattern I learned from the assignment, rather than the full graded implementation.
 
 #### Key technical takeaways and limitations
 

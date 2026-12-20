@@ -50,6 +50,24 @@ I compared feature extraction, partial fine-tuning and full fine-tuning. The amo
 
 An adapted MobileNetV3 achieved around 85% validation accuracy on a curated real-versus-generated image dataset. That is not evidence that the classifier generalizes to arbitrary image generators.
 
+For feature extraction, I can replace the final classifier without updating the pretrained backbone. The example uses ResNet-18, as in the chest X-ray and street-classification work.
+
+```python
+import torch
+from torchvision.models import resnet18, ResNet18_Weights
+from torch import nn
+
+model = resnet18(weights=ResNet18_Weights.DEFAULT)
+for parameter in model.parameters():
+    parameter.requires_grad_(False)
+
+model.fc = nn.Linear(model.fc.in_features, 3)
+model.eval()
+model.fc.train()
+```
+
+This keeps the backbone in evaluation mode and leaves the new head trainable. If a training loop calls `model.train()`, the frozen backbone's mode must be restored to prevent updates to batch-normalization statistics.
+
 ### ResNet - residual learning
 
 Deep networks can be difficult to optimize because gradients pass through many transformations. Residual blocks introduce an identity or projection path.
@@ -65,6 +83,27 @@ $$
 The additive identity term provides a more direct route for backward gradients. It does not guarantee that gradients never vanish. If the main path changes the channel count or spatial resolution, the shortcut needs an appropriate projection so the shapes can be added. In common implementations, a 1 x 1 convolution with the corresponding stride handles this alignment.
 
 Residual learning allows a block to refine an existing representation rather than reconstruct all the information at each stage. The course introduced custom residual blocks and depth scaling.
+
+A minimal residual block makes the shortcut explicit. In this example the spatial dimensions and channel count remain unchanged.
+
+```python
+class ResidualBlock(nn.Module):
+    def __init__(self, channels):
+        super().__init__()
+        self.main = nn.Sequential(
+            nn.Conv2d(channels, channels, 3, padding=1, bias=False),
+            nn.BatchNorm2d(channels),
+            nn.ReLU(),
+            nn.Conv2d(channels, channels, 3, padding=1, bias=False),
+            nn.BatchNorm2d(channels),
+        )
+        self.activation = nn.ReLU()
+
+    def forward(self, x):
+        return self.activation(x + self.main(x))
+```
+
+The addition is the key difference from a plain stack of convolutional layers. A projection would be needed if the shapes differed.
 
 ### DenseNet - feature reuse through concatenation
 
@@ -88,6 +127,24 @@ A typical dense layer contains a 1 x 1 bottleneck followed by a 3 x 3 convolutio
 | Residual learning | Dense connectivity and feature reuse |
 
 DenseNet can improve feature reuse and gradient access, but retaining and concatenating intermediate features also creates memory costs.
+
+A simplified dense layer instead concatenates its new features with the original input:
+
+```python
+class DenseLayer(nn.Module):
+    def __init__(self, channels, growth):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.BatchNorm2d(channels),
+            nn.ReLU(),
+            nn.Conv2d(channels, growth, 3, padding=1, bias=False),
+        )
+
+    def forward(self, x):
+        return torch.cat((x, self.features(x)), dim=1)
+```
+
+This illustrates the growth-rate concept without reproducing the full coursework DenseNet. The next layer has to accept the increased channel count.
 
 #### Land-use image classification
 
@@ -120,6 +177,16 @@ The complete backbone was assembled from a stem and three inverted residual bloc
 | Block 3 | 64 x 4 x 4 |
 
 The backbone had 32,584 trainable parameters. Global adaptive average pooling converts its final spatial representation to a 64-dimensional vector, which can be used by a classification head or an embedding-based retrieval system.
+The core of a depthwise-separable convolution can be expressed using grouped convolution:
+
+```python
+spatial = nn.Conv2d(48, 48, 3, padding=1, groups=48, bias=False)
+pointwise = nn.Conv2d(48, 16, 1, bias=False)
+features = pointwise(spatial(expanded_features))
+```
+
+Each of the 48 channels is spatially filtered independently before the pointwise layer mixes them. This is the central operation in the inverted residual architecture I studied, not the complete block.
+
 
 ---
 

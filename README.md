@@ -2,9 +2,9 @@
 
 ## About this repository
 
-I created this repository to document what I learned throughout the DeepLearning.AI PyTorch for Deep Learning Professional Certificate, connecting the mathematical foundations of neural networks with their implementation, training, optimization and deployment.
+I created this repository to document what I learned throughout the DeepLearning.AI PyTorch for Deep Learning Professional Certificate, covering applied machine learning and AI, from neural network training to model optimization and deployment.
 
-My objective was not simply to learn how to use PyTorch or train models with existing architectures. I wanted to understand how these architectures are constructed, how information flows through them, why particular mathematical operations are used, and how design decisions affect both predictive performance and computational efficiency.
+My focus was on building practical deep learning skills: preparing data, training and evaluating models, adapting pretrained networks, working with computer vision and NLP, and preparing models for deployment. The chapters include selected Python examples, relevant mathematical explanations and observations from the coursework.
 
 ## Technical documentation
 
@@ -47,4 +47,4 @@ A model that performs well experimentally still needs reliable data, appropriate
 
 This repository is based on the DeepLearning.AI PyTorch for Deep Learning Professional Certificate. Course-provided datasets, architectures and exercises belong to their respective creators. The explanations and experimental interpretations were prepared with AI assistance as part of my learning process.
 
-Recorded coursework results are distinguished from independently reproduced implementations. Code examples are illustrative, and the individual chapters explain the evaluation conditions and limitations where applicable.
+Recorded coursework results are distinguished from independently reproduced implementations. The selected code examples are concise, AI-assisted illustrations of techniques covered in the course, not full assignment solutions or independently reproduced experiments. The individual chapters explain the evaluation conditions where relevant.

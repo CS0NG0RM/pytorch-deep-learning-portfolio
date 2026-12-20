@@ -35,6 +35,23 @@ A simple metric example: with 80 true positives, 20 false positives and 40 false
 
 I used learning-rate scheduling and Optuna to compare configurations. The exercise reinforced that the search objective, especially on imbalanced datasets, matters more than simply optimizing overall accuracy.
 
+A shortened example of a trial-based search separates the validation objective from the hyperparameter configuration:
+
+```python
+import optuna
+
+def objective(trial):
+    lr = trial.suggest_float("lr", 1e-4, 1e-2, log=True)
+    dropout = trial.suggest_float("dropout", 0.1, 0.5)
+    model = build_classifier(dropout=dropout)
+    return train_and_validate(model, lr=lr)
+
+study = optuna.create_study(direction="maximize")
+study.optimize(objective, n_trials=20)
+```
+
+The two helper functions represent the model construction and training loop. Each trial should start with fresh parameters and return an agreed validation metric, rather than use the test set for model selection.
+
 ## Efficient training pipelines
 
 Training performance is an end-to-end systems problem. Storage, CPU preprocessing, RAM, data transfer, GPU execution and optimization all affect throughput.
@@ -81,6 +98,24 @@ $$
 In distributed training the device count also affects this relationship. Accumulation reduces activation memory but does not reduce every source of memory usage, and batch normalization operates on individual micro-batches. Results need not be numerically identical to a physically larger batch.
 
 Using mixed precision and smaller micro-batches with gradient accumulation reduced peak allocated GPU memory by roughly two-thirds in the lab, with a small observed change in validation accuracy. This is allocated memory, not total GPU memory use.
+
+With Lightning, the same optimization choices can be expressed through the trainer configuration rather than manually rewriting the training loop.
+
+```python
+from lightning.pytorch import Trainer
+from lightning.pytorch.callbacks import EarlyStopping
+
+trainer = Trainer(
+    accelerator="gpu",
+    devices=1,
+    precision="16-mixed",
+    accumulate_grad_batches=4,
+    callbacks=[EarlyStopping(monitor="val_loss", mode="min", patience=3)],
+)
+trainer.fit(lightning_model, datamodule=data_module)
+```
+
+This example assumes a compatible GPU and a LightningModule that logs validation loss. Four micro-batches of 16 samples give a nominal batch of 64 for each full optimizer update.
 
 ### Practical project: chest X-ray classification
 

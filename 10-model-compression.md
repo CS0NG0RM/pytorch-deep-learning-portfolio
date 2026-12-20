@@ -76,6 +76,24 @@ The lab's pruning interface creates a reparameterization with the original weigh
 
 This distinction explains why a model with high measured sparsity can use approximately the same dense storage and inference time, or even incur extra mask overhead. Actual speed and size benefits require suitable sparse storage/kernels or a smaller, consistently reconstructed architecture. Hardware support and sparsity pattern matter; there is no universal sparsity percentage at which a model becomes faster. The approximately 95% figure discussed in the lecture is an example of a benchmark-dependent threshold, not a rule.
 
+Global magnitude pruning works on a collection of layers rather than pruning the same fraction in every layer:
+
+```python
+from torch import nn
+
+parameters = [
+    (module, "weight") for module in model.modules()
+    if isinstance(module, (nn.Conv2d, nn.Linear))
+]
+prune.global_unstructured(
+    parameters, pruning_method=prune.L1Unstructured, amount=0.5
+)
+for module, name in parameters:
+    prune.remove(module, name)
+```
+
+The example demonstrates global pruning followed by finalization. Removing the reparameterization stores the zero-valued weights directly; it does not shrink the layers.
+
 #### A practical evaluation approach
 
 1. Establish an unpruned baseline on fixed evaluation data, recording quality, latency, throughput, memory and artifact size.

@@ -77,6 +77,23 @@ $$
 
 If the correct class receives probability 0.8, the loss is about 0.223; at 0.1, the loss is about 2.303. This is why a confident wrong prediction is penalized much more heavily than a confident correct one, and why accuracy and loss need not move together. PyTorch's cross-entropy accepts logits directly and performs the relevant log-softmax computation internally.
 
+The same training principles apply to multiclass image classification. This example shows the MLP and the transition from logits to predicted class indices:
+
+```python
+classifier = nn.Sequential(
+    nn.Flatten(),
+    nn.Linear(28 * 28, 128),
+    nn.ReLU(),
+    nn.Linear(128, 10),
+)
+
+logits = classifier(images)
+loss = nn.CrossEntropyLoss()(logits, labels)
+predictions = logits.argmax(dim=1)
+```
+
+Here, images are batches of grayscale MNIST tensors and labels contain integer class IDs. I found it useful to keep logits separate from probabilities: the training loss expects logits, while softmax is optional for interpreting predictions.
+
 ### MNIST digit classification
 
 The digit classifier flattens a 28 x 28 image into 784 features, applies a hidden layer and returns ten class logits. It reached around 98% accuracy in the recorded evaluation. Repeated evaluation on the test split means this is not an untouched final test estimate.
