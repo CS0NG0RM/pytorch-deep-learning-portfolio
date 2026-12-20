@@ -1,82 +1,60 @@
 # Similarity learning and image retrieval
 
-I studied learning objectives that organize an embedding space rather than predict a class directly, and worked with practical retrieval and verification examples.
-
 [Back to portfolio overview](README.md)
 
-## Designing custom architectures
+## Learning a distance rather than a class
 
-A standard sequential model applies the same modules in a fixed order. More sophisticated architectures can reuse a layer, combine tensors from different paths, or choose a route based on input.
+In the Siamese network exercises, I used a shared encoder to represent two or three images in the same embedding space. The important implementation detail was to reuse one Module, so gradients from each branch update the same parameters.
 
-PyTorch's dynamic computation graph records the operations actually performed during the forward pass. Gradients propagate through the executed branches. A custom forward method makes this flexibility explicit.
-
-Submodules should be registered in the constructor: use attributes, Sequential, ModuleList or ModuleDict. Modules in a plain Python list are not automatically registered with their enclosing Module. This can prevent their parameters from being included in optimizers, state dictionaries and device transfers. Repeating a list containing a single module duplicates references, not independent layers.
-
-### Siamese networks and metric learning
-
-A Siamese network uses the same encoder to process multiple related inputs. Sharing parameters ensures that inputs are mapped into one consistent embedding space. Gradients from the different branches contribute updates to the same parameters.
-
-Rather than directly predicting a category, the encoder can generate a feature vector for distance-based comparison.
-
-- Contrastive learning uses positive and negative pairs.
-- Triplet learning uses an anchor, a positive and a negative.
-- Euclidean distance measures absolute separation; cosine similarity measures directional similarity.
-- Loss design determines which comparisons are encouraged or penalized.
-
-For triplet loss with margin m, the common objective is:
+Triplet loss encourages the anchor to be closer to its positive example than to its negative by at least a margin $m$:
 
 $$
 L=\max(0,d(a,p)-d(a,n)+m).
 $$
 
-For example, an anchor-positive distance of 0.4, anchor-negative distance of 0.6 and margin 0.5 yield a triplet loss of max(0, 0.4 - 0.6 + 0.5) = 0.3. Increasing the negative distance to 1.0 makes the loss zero. The model learns relative ordering rather than just whether an individual image belongs to a class.
+For distances of 0.4 and 0.6 with a margin of 0.5, the loss is 0.3. If the negative distance increases to 1.0, the loss is zero.
 
-A positive example should ideally be a distinct item with the desired matching relation. Negative examples should reflect meaningful differences rather than trivial shortcuts. Hard-negative selection can provide stronger supervision, but noisy negatives can harm learning.
-
-### Shared embeddings and triplet supervision
-
-The important implementation detail in the Siamese exercises was using one encoder for all comparisons, rather than independent networks.
+A compact example of triplet supervision using a shared backbone:
 
 ```python
 from torch import nn
 import torch.nn.functional as F
 
 def embed(images):
-    vectors = backbone(images).flatten(1)
-    return F.normalize(vectors, p=2, dim=1)
+    return F.normalize(backbone(images).flatten(1), dim=1)
 
 loss_fn = nn.TripletMarginLoss(margin=0.5, p=2)
 loss = loss_fn(embed(anchor), embed(positive), embed(negative))
 ```
 
-Here the backbone returns a pooled feature vector per image. The triplet objective uses normalized embeddings, and all three branches update the same backbone.
+## Signature verification
 
-#### Signature verification experiment
+I trained a triplet-loss encoder on signatures from 51 signers, using 128-dimensional embeddings, a margin of 1 and AdamW. The anchor and positive were genuine signatures from the same signer, while the negative was a forgery of that signer's signature. This exercise illustrated how to formulate identity verification as a distance-learning task rather than a fixed set of identity classes.
 
-The signature dataset included 51 identities, 979 genuine and 929 forged samples. The recorded experiment used 4,080 training triplets, 1,020 validation triplets, a 128-dimensional embedding, AdamW at 0.001, a step scheduler, triplet margin 1 and verification threshold 0.8.
+## Satellite image change detection
 
-The experiment used triplet supervision to investigate signature verification. I would assess such a system using separation between genuine and forged embedding distances, threshold calibration on validation data and verification metrics on an independent test set.
+I used pretrained EfficientNet features projected into 128 dimensions to detect changes between satellite images. The coursework contained 780 training and 196 validation pairs. A weighted contrastive loss trained the shared encoder, and a distance threshold separated change from no change.
 
-The key distinction is between a functioning training loop and embeddings that actually separate matching from nonmatching examples.
+| Validation metric | Result |
+|---|---:|
+| Accuracy | 83.7% |
+| Macro F1 | 0.82 |
+| Change-class precision | 0.89 |
+| Change-class recall | 0.86 |
+| Change-class F1 | 0.87 |
+| No-change F1 | 0.77 |
 
-#### Satellite image change detection
+The validation set contained 128 change and 68 no-change examples, so always predicting change would yield 65.3% accuracy, compared with the model’s 83.7%. I selected the distance threshold on that set (approximately 0.86), so these figures describe validation performance.
 
-I worked with paired satellite images to detect changes using shared feature extraction and distance-based comparison. The model achieved roughly 84% accuracy in validation. Threshold selection and evaluation used the same validation split, so an independent test set would be needed to assess generalization. Seasonal changes, illumination and camera differences can be confused with semantic changes.
+## Fashion search
 
-#### Practical project: fashion classification and visual search
+I reused the compact backbone from [the CNN chapter](03-computer-vision.md) to create 64-dimensional image embeddings. The training task used seven clothing categories, with 64 x 64 images, weighted cross-entropy and then triplet supervision.
 
-The curated fashion dataset covered dress, hat, longsleeve, pants, shoes, shorts and t-shirt categories. Training used resized 64 x 64 images with horizontal flips and rotation, while validation used deterministic resizing and normalization.
+The retrieval demonstration searched a catalog of 276 items. For one t-shirt query, the closest result was another t-shirt, but the next four were dresses. This gave a category-based precision@5 of 1/5 for that query.
 
-The classifier used weighted cross-entropy, Adam at 0.01 and step scheduling.
+The sampling routine could select the same item as both anchor and positive. To avoid that issue, the positive candidate list needs to exclude the anchor index. A class with fewer than two items cannot provide a distinct positive example.
 
-The classification head demonstrates how to adapt a compact backbone for a multi-class task. The exercise focused on constructing the architecture rather than exhaustive performance tuning.
-
-For visual search, the classifier's backbone was copied into a Siamese-style encoder that mapped images into 64-dimensional embeddings. A dynamic triplet dataset retrieved an anchor, a random same-category sample and a random different-category sample. The positive sampling approach could choose the same original item as the anchor.
-
-The retrieval demonstration used a catalog of 276 items. Same-category matching is a limited proxy for style, material or visual equivalence; a meaningful retrieval evaluation would use independent queries and aggregate metrics such as Recall@K or mean average precision.
-
-A synthetic check of 600 sampled triplets verified the expected label relationships. This checks the sampling contract, not retrieval quality on unseen images.
-Once embeddings have been computed, visual search can rank the catalog by similarity instead of training another classifier:
+A compact illustration of ranking a gallery using cosine similarity:
 
 ```python
 import torch
@@ -88,8 +66,7 @@ def retrieve(query, gallery, k=5):
     return torch.topk(scores, k=min(k, len(gallery))).indices
 ```
 
-For unit-length vectors, the dot product equals cosine similarity. The query image should not also appear in the searchable gallery when evaluating retrieval.
-
+For retrieval evaluation, the query itself must be excluded from the gallery so that it cannot trivially match itself.
 
 ---
 

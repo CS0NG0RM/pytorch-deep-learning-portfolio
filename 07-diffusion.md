@@ -1,53 +1,52 @@
 # Diffusion and image generation
 
-I explored the relationship between noise prediction, iterative denoising, text conditioning and latent image representations.
-
 [Back to portfolio overview](README.md)
 
-### Diffusion - learning to generate images
+## Noise prediction and denoising
 
-The diffusion lesson shifts from recognizing visual patterns to generating new images.
+The diffusion lab helped me understand the difference between the noisy state of an image and the model's prediction of its original representation.
 
-A forward process gradually adds Gaussian noise to an image representation. A standard noise-prediction diffusion formulation can express the noisy sample at timestep t directly:
+A forward diffusion process can express the noisy sample at timestep $t$ as:
 
 $$
-x_t=\sqrt{\bar{\alpha}_t}x_0+\sqrt{1-\bar{\alpha}_t}\epsilon,\qquad \epsilon\sim\mathcal{N}(0,I).
+x_t=\sqrt{\bar{\alpha}_t}x_0+\sqrt{1-\bar{\alpha}_t}\epsilon,
+\qquad \epsilon\sim\mathcal{N}(0,I).
 $$
 
-Here, x_0 is a clean sample, $\bar{\alpha}_t$ controls the remaining signal and $\epsilon$ is sampled noise. A denoising model receives x_t and timestep t and predicts the noise component in the common epsilon-prediction formulation. Other parameterizations can predict the clean sample or a velocity-like quantity instead.
+For a noise-predicting model, the estimate of the original sample is:
 
-A common training objective is the mean squared error between sampled and predicted noise. In an illustrative scalar example with a clean value of 1, sampled noise of -0.5 and remaining signal coefficient $\bar{\alpha}=0.64$, the noisy value is 0.8 x 1 + 0.6 x (-0.5) = 0.5. If the network predicts noise -0.3 rather than -0.5, its squared noise-prediction error is 0.04. This shows why uncertainty in the noise prediction propagates into the denoising estimate and motivates successive refinement. At inference, generation begins from random noise; a scheduler repeatedly uses the model's estimates to construct less noisy samples. Some schedulers add fresh stochastic noise, while others are deterministic given their initial state.
+$$
+\hat{x}_0=\frac{x_t-\sqrt{1-\bar{\alpha}_t}\hat{\epsilon}}{\sqrt{\bar{\alpha}_t}}.
+$$
 
-Predicting all the noise does not mean that removing a single prediction will yield a high-quality image: at high noise levels, estimates are uncertain. Iterative sampling allows successive refinement. Text conditioning guides the process toward representations associated with the prompt.
+For example, with $x_0=1$, noise $\epsilon=-0.5$ and $\bar{\alpha}_t=0.64$, the noisy value is 0.5. If the model predicts noise of -0.3 instead of -0.5, the estimated clean value becomes $(0.5+0.18)/0.8=0.85$. The error in the noise prediction therefore propagates into the image estimate. At higher noise levels, dividing by a smaller remaining signal coefficient can amplify that error.
 
-### Stable Diffusion and image generation walkthrough
+In the 100-step pixel-space DDPM bedroom example, the estimated clean image became recognizable before the actual noisy sample. The figure shows the two states at the same steps.
 
-Stable Diffusion performs the denoising process in a compressed latent representation rather than full-resolution RGB space.
+![Saved DDPM comparison of clean estimates and noisy samples](figures/ddpm-clean-estimate.png)
 
-The text encoder produces conditioning embeddings. A denoising network and scheduler iteratively refine random latents, and the VAE decoder maps the final latents to an RGB image.
+*Recorded lab output: pretrained bedroom DDPM, 100 denoising steps.*
 
-For a typical 512 x 512 image, the RGB representation has 786,432 scalar values. A four-channel 64 x 64 latent tensor has 16,384, or 48 times fewer elements. This is a representation-size comparison, not a 48-fold guarantee in end-to-end memory or computation.
+## Stable Diffusion and reproducibility
 
-The lecture introduced Hugging Face Diffusers and Stable Diffusion 2 Base. The pipeline wraps text encoding, denoising and decoding for inference.
+I used Stable Diffusion 2 Base through Hugging Face Diffusers, on CUDA with FP16 weights. Rather than operating directly on RGB pixels, the model denoises a compressed latent representation and uses a VAE decoder to create the image.
 
-Important inference controls:
+Classifier-free guidance combines conditional and unconditional predictions:
 
-| Control | Purpose |
-|---|---|
-| prompt | Desired image content and attributes |
-| negative_prompt | Conditions the generation away from specified concepts |
-| num_inference_steps | Number of iterative denoising steps; speed/quality trade-off |
-| guidance_scale | Strength of text conditioning; very high values can create artifacts |
-| num_images_per_prompt | Number of generated variants |
-| generator / seed | Controls random starting conditions |
-| dtype / model variant | Precision and memory characteristics |
-| callbacks | Inspect intermediate denoising states |
+$$
+\hat{\epsilon}=\epsilon_{\mathrm{uncond}}+
+w(\epsilon_{\mathrm{cond}}-\epsilon_{\mathrm{uncond}}).
+$$
 
-A seeded generator is stateful; reusing it without resetting advances its random sequence. Exact image reproducibility also depends on model revision, scheduler, settings, hardware and software implementation.
+The scale $w$ controls the strength of the conditioning.
 
-Intermediate latent states can be decoded for inspection, but those previews are not literal pixel-space diffusion noise. They tend to evolve from abstract structure to more defined imagery.
+The saved 40-step generation experiment showed why resetting the random generator matters. Reusing the same generator produced a different image, while recreating it with seed 42 reproduced the original rendered image.
 
-In the generation lab, resetting the seed allowed me to compare inference settings against the same starting noise.
+![Fixed seed comparison from the saved generation outputs](figures/diffusion-seed-comparison.png)
+
+*Same prompt and step count; the middle run advances the generator state.*
+
+A fresh generator for each run keeps the initial random state consistent:
 
 ```python
 import torch
@@ -61,59 +60,17 @@ def generate(pipe, prompt, steps, seed=42):
     ).images[0]
 ```
 
-This assumes an already loaded Stable Diffusion pipeline. Recreating the generator on each call helps isolate the effect of changing the step count.
+## Inspecting the denoising process
 
-### Practical lab - Stable Diffusion and pixel-space DDPM
+A callback recorded the latent representation at each of the 40 steps and decoded it for inspection. The saved trajectory made it possible to see how visual structure gradually formed.
 
-I experimented with seeded image generation, guidance and the number of inference steps. Resetting the random generator is important when comparing a change in one parameter, because otherwise the initial noise changes as well.
+![Forty decoded latent states from the original generation lab](figures/diffusion-latent-trajectory.png)
 
-In the pixel-space DDPM example, the predicted clean image became recognizable before the actual noisy sample. This helped me distinguish a prediction of the original sample from one scheduler update. The two processes can be described using the forward diffusion equation above. Solving for the estimated clean image gives:
+*Recorded lab output; intermediate latents were decoded to image space for visualization.*
 
-$$
-\hat{x}_0 = \frac{x_t-\sqrt{1-\bar{\alpha}_t}\hat{\epsilon}}{\sqrt{\bar{\alpha}_t}}.
-$$
+## Synthetic defect generation
 
-The scheduler refines the noisy sample over successive steps. Stable Diffusion performs this process in latent space instead, then decodes the final representation using a VAE.
-
-### Practical project - fruit quality inspection and synthetic data generation
-
-I used a pretrained ResNet-50 to examine how a fruit-quality classifier represents an image. Forward hooks captured feature maps from selected layers, and interpolation made the maps easier to compare at the original image resolution. The channel with the largest mean activation served as a visualization heuristic, not as proof of class-specific importance.
-
-I then compared input saliency with a simplified CAM using the classifier weights. For global average pooled features, conventional CAM is a weighted channel sum:
-
-$$
-M_c(h,w)=\sum_k w_{ck}A_k(h,w).
-$$
-
-The hook in the exercise captured an earlier convolution rather than the final pooled input features, so the resulting map is an approximation. The distinction matters when interpreting what a heatmap actually represents.
-
-I also generated a synthetic damaged-fruit image using Stable Diffusion. An end-of-step callback decoded intermediate latents into visible images, illustrating how the denoising process develops structure. Synthetic examples could help with rare defect categories, but their value for training would need to be tested on real, held-out images.
-To inspect the generation process, I can capture selected latent states through the pipeline callback:
-
-```python
-frames = {}
-
-@torch.no_grad()
-def capture_frame(pipeline, step, timestep, state):
-    if step in {0, 9, 24, 49}:
-        latent = state["latents"] / pipeline.vae.config.scaling_factor
-        decoded = pipeline.vae.decode(latent, return_dict=False)[0]
-        frames[step] = pipeline.image_processor.postprocess(
-            decoded, output_type="pil"
-        )[0]
-    return state
-
-# Example for the Stable Diffusion pipeline used in the lab
-result = pipe(
-    prompt="a photograph of a mango",
-    num_inference_steps=50,
-    callback_on_step_end=capture_frame,
-    callback_on_step_end_tensor_inputs=["latents"],
-)
-```
-
-The selected zero-based steps are visualized using the VAE decoder. The callback observes the existing latents and returns the state unchanged, so it does not intentionally alter the denoising trajectory.
-
+In the fruit inspection assignment, I used the same diffusion pipeline to generate a worm-damaged mango with seed 42 and 50 steps, using intact fruit as negative conditioning. The exercise covered generating potential synthetic examples for rare defects; the fruit classifier was not retrained on the synthetic output.
 
 ---
 

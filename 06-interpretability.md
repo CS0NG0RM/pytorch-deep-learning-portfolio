@@ -1,12 +1,8 @@
 # CNN interpretability and receptive fields
 
-I used feature maps and gradient-based visualizations to examine how convolutional models respond to input images, while distinguishing sensitivity from causal evidence.
-
 [Back to portfolio overview](README.md)
 
-## Specialized approaches to computer vision
-
-### Feature maps and receptive fields
+## Feature maps and receptive fields
 
 A convolutional filter shares its weights across locations; it can detect related patterns wherever they appear. For an RGB image of 224 x 224 pixels, a fully connected layer producing 64 outputs has 9,633,856 weights and biases. A 3 x 3 convolution with 64 output channels has 1,792. These are different transformations with different output shapes, but the parameter counts illustrate the benefit of local connectivity and parameter sharing.
 
@@ -62,7 +58,7 @@ maps = capture_features(model, model.layer4, image)
 
 In this ResNet example the captured tensor contains the final spatial feature maps. The hook is removed after the forward pass to avoid accumulating unwanted state.
 
-### Saliency maps - input sensitivity
+## Saliency maps - input sensitivity
 
 A saliency map measures how a selected class score responds locally to changes in the input pixels. Instead of calculating derivatives only for learned parameters, PyTorch can differentiate the model score with respect to the input tensor itself.
 
@@ -89,7 +85,7 @@ Evaluation mode avoids training-mode dropout and batch-normalization behavior. U
 
 **Interpretation limit:** high sensitivity is not proof of causal reasoning, object recognition or correctness. Gradient saturation, noise, preprocessing and architectural structure can all affect saliency.
 
-### Class activation maps and Grad-CAM
+## Class activation maps and Grad-CAM
 
 Grad-CAM uses the spatial feature maps of a target convolutional layer, usually a late convolutional block, and their gradients with respect to a selected class score.
 
@@ -99,20 +95,50 @@ $$
 \alpha_k^c=\frac{1}{HW}\sum_{i,j}\frac{\partial y_c}{\partial A_{ij}^k},\qquad L^c=\mathrm{ReLU}\left(\sum_k\alpha_k^c A^k\right).
 $$
 
-Workflow:
+A compact Grad-CAM implementation for a single preprocessed image, inspired by the lecture (the fruit assignment itself used classifier-weight CAM):
 
-1. Attach a hook to capture target-layer activations during the forward pass.
-2. Select the target class score, not necessarily the predicted class.
-3. Backpropagate that score and capture gradients corresponding to the feature maps.
-4. Calculate the spatial mean of the gradient for each channel.
-5. Form the weighted sum of the activation maps.
-6. Apply ReLU to retain positive class-supporting signal.
-7. Normalize and resize the heatmap to the input-image dimensions.
-8. Overlay it on the image and remove hooks when finished.
+```python
+import torch.nn.functional as F
+
+def grad_cam(model, layer, image, target_class):
+    captured = []
+    handle = layer.register_forward_hook(
+        lambda module, inputs, output: captured.append(output)
+    )
+    try:
+        model.eval()
+        with torch.enable_grad():
+            logits = model(image.detach().requires_grad_(True))
+            features = captured[-1]
+            gradient, = torch.autograd.grad(logits[0, target_class], features)
+            weights = gradient.mean(dim=(2, 3), keepdim=True)
+            heatmap = (weights * features).sum(dim=1, keepdim=True).relu()
+            heatmap = F.interpolate(
+                heatmap, size=image.shape[-2:],
+                mode="bilinear", align_corners=False
+            )
+            return (heatmap / heatmap.amax().clamp_min(1e-8)).detach()
+    finally:
+        handle.remove()
+```
 
 In the ResNet-50 example, the late feature tensor has 2,048 channels at 7 x 7 spatial resolution for a 224 x 224 input. For batched tensors in NCHW layout, gradients are averaged across the height and width dimensions, typically dims (2, 3). The weights and activations then combine into one class-specific map. Interpolation smooths the heatmap visually but does not restore lost spatial detail.
 
-The fruit-inspection assignment also introduced a simpler CAM based on the weights of the final classifier. For a ResNet with global average pooling, the captured final block output can be combined with the selected class weights without a backward pass:
+## Fruit quality inspection
+
+The assignment used a course-provided ResNet-50 for fresh/rotten fruit classification. I captured the initial convolution and the first convolution in the first block of each residual stage. The recorded activation shapes (channels, height, width) were:
+
+| Layer | Activation shape |
+|---|---|
+| Initial convolution | 64 x 112 x 112 |
+| Stage 1 | 64 x 56 x 56 |
+| Stage 2 | 128 x 56 x 56 |
+| Stage 3 | 256 x 28 x 28 |
+| Stage 4 | 512 x 14 x 14 |
+
+I resized representative channels to the original 224 x 224 image for inspection. The saliency map for a rotten-apple example had a 224 x 224 shape.
+
+The fruit-inspection assignment also introduced a simpler CAM based on the weights of the final classifier. Its selected layer was `model.layer4[-1].conv3`, before the final normalization, residual addition and activation. This differs from the exact conventional CAM formulation, which uses the features immediately before global average pooling. For a ResNet with global average pooling, the captured final block output can be combined with the selected class weights without a backward pass:
 
 ```python
 import torch.nn.functional as F
@@ -132,14 +158,11 @@ def class_map(model, image, class_idx):
 
 This example captures the final block output going into global average pooling, rather than the earlier convolution used in the exercise. It demonstrates the conventional CAM relationship between features and classifier weights; Grad-CAM instead derives the channel weights from gradients.
 
-| Saliency | Grad-CAM |
-|---|---|
-| Input-pixel gradients | Internal activation maps and gradients |
-| Fine-grained sensitivity | Coarser, spatial class-supporting regions |
-| Requires differentiable input path | Requires accessible differentiable target feature layer |
-| Absolute gradient often used | Positive weighted activations commonly used |
+![Saved saliency and simplified CAM overlays on two rotten-apple examples](figures/fruit-inspection-overlays.png)
 
-Both methods can help investigate shortcut learning and inspect examples, but neither proves that a model is trustworthy or unbiased. The discussion here explains the methods; no quantitative benchmark is claimed.
+*Saved assignment outputs: saliency on sample 7 (left) and simplified CAM on sample 5 (right), both targeting the rotten class. The samples differ, so this is not a controlled comparison of the methods on the same input.*
+
+Saliency measures input-level sensitivity, while Grad-CAM uses the gradient of a class score with respect to the selected feature maps. The heatmap's spatial resolution depends on that target layer. Neither method on its own establishes whether a prediction is correct.
 
 ---
 

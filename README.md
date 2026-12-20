@@ -18,7 +18,7 @@ My focus was on building practical deep learning skills: preparing data, trainin
 - [Transformers and natural language processing](08-transformers-and-nlp.md)
 - [Model lifecycle, experiment tracking and interoperability](09-model-lifecycle-and-export.md)
 - [Model compression and quantization](10-model-compression.md)
-- [Case study: optimizing a street-classification model](11-smart-fleet-case-study.md)
+- [Smart Fleet case study: street-classifier optimization](11-smart-fleet-case-study.md)
 
 ## What stood out
 
@@ -33,18 +33,16 @@ The [model compression chapter](10-model-compression.md) and [Smart Fleet case s
 - Python, PyTorch and TorchVision
 - PyTorch Lightning
 - Hugging Face Transformers and Diffusers
-- ONNX and ONNX Runtime
+- ONNX, ONNX Runtime and TensorFlow
 - MLflow and Optuna
 - NumPy and Matplotlib
 
 ## Broader perspective
 
-My interest in deep learning extends beyond model development itself. I am particularly interested in how machine learning models interact with data pipelines, computing infrastructure and larger information systems.
-
-A model that performs well experimentally still needs reliable data, appropriate deployment infrastructure, version management, monitoring and reproducible evaluation before it can become a dependable component of a real-world system.
+I am particularly interested in how trained models fit into data pipelines, computing infrastructure and operational information systems.
 
 ## Attribution and reproducibility
 
 This repository is based on the DeepLearning.AI PyTorch for Deep Learning Professional Certificate. Course-provided datasets, architectures and exercises belong to their respective creators.
 
-The chapters combine selected implementation patterns with results and observations from the coursework. Evaluation conditions are noted where relevant.
+Metrics are reported where saved outputs support them; other sections focus on implementation and what I learned. Code snippets are selected or simplified examples of concepts covered in the course, not full coursework notebooks.

@@ -1,129 +1,146 @@
 # Training engineering and experimentation
 
-I explored how hyperparameter choices, data loading, profiling and precision affect both training quality and the resources required to achieve it.
-
 [Back to portfolio overview](README.md)
 
-## Hyperparameter optimization and experimentation
+## Hyperparameter search with Optuna
 
-Model quality depends on choices that are not learned directly by backpropagation: learning rate, batch size, architecture, number of epochs, weight decay and scheduling.
+In the CIFAR-10 lab, I worked with a configurable CNN instead of manually selecting one architecture. Optuna sampled the number of convolutional layers, filter counts, kernel sizes, dropout and classifier width. Each trial trained a new model and returned its validation accuracy.
 
-Metric selection is part of problem formulation:
-
-| Metric | What it measures |
-|---|---|
-| Accuracy | Fraction of predictions that are correct |
-| Precision | Fraction of predicted positives that are actually positive |
-| Recall | Fraction of actual positives that are retrieved |
-| F1 | Harmonic mean of precision and recall |
-| Macro F1 | Equal-weight mean of class-wise F1; emphasizes minority classes |
-| Micro F1 | Aggregates decisions across classes; for ordinary single-label multiclass classification it equals accuracy |
-| Weighted F1 | Class-wise F1 averaged according to class support |
-
-For one class, precision = TP / (TP + FP), recall = TP / (TP + FN), F1 = 2PR / (P + R). A confusion matrix exposes patterns of false positives and false negatives.
-
-A simple metric example: with 80 true positives, 20 false positives and 40 false negatives, precision is 80%, recall is 67%, and F1 is about 73%. Accuracy alone would also require the true-negative count. This matters in imbalanced classification where a high overall accuracy can conceal poor minority-class detection.
-
-### Schedulers and automated search
-
-- Step-based decay lowers the learning rate at predefined intervals.
-- Reduce-on-plateau responds to a monitored metric that stops improving.
-- Cosine annealing gradually changes the learning rate across a planned schedule.
-- Optuna supports trial-based optimization, parameter sampling and objective functions.
-- Search spaces may include learning rate, hidden width, dropout, batch size or optimizer choice.
-- Training speed, memory and model quality are separate objectives; an efficient choice need not maximize accuracy alone.
-
-I used learning-rate scheduling and Optuna to compare configurations. The exercise reinforced that the search objective, especially on imbalanced datasets, matters more than simply optimizing overall accuracy.
-
-A shortened example of a trial-based search separates the validation objective from the hyperparameter configuration:
+This is the search-space portion of the objective function:
 
 ```python
-import optuna
-
-def objective(trial):
-    lr = trial.suggest_float("lr", 1e-4, 1e-2, log=True)
-    dropout = trial.suggest_float("dropout", 0.1, 0.5)
-    model = build_classifier(dropout=dropout)
-    return train_and_validate(model, lr=lr)
-
-study = optuna.create_study(direction="maximize")
-study.optimize(objective, n_trials=20)
+n_layers = trial.suggest_int("n_layers", 1, 3)
+n_filters = [
+    trial.suggest_int(f"n_filters_{i}", 16, 128)
+    for i in range(n_layers)
+]
+kernel_sizes = [
+    trial.suggest_categorical(f"kernel_size_{i}", [3, 5])
+    for i in range(n_layers)
+]
+dropout_rate = trial.suggest_float("dropout_rate", 0.1, 0.5)
+fc_size = trial.suggest_int("fc_size", 64, 256)
 ```
 
-The two helper functions represent the model construction and training loop. Each trial should start with fresh parameters and return an agreed validation metric, rather than use the test set for model selection.
+The best of 20 trials reached 63.1% validation accuracy. Its configuration was:
 
-## Efficient training pipelines
+| Hyperparameter | Best trial |
+|---|---|
+| Convolutional layers | 2 |
+| Filters | 76, 81 |
+| Kernel sizes | 5 x 5 for both layers |
+| Dropout | Approximately 0.31 |
+| Classifier width | 95 |
 
-Training performance is an end-to-end systems problem. Storage, CPU preprocessing, RAM, data transfer, GPU execution and optimization all affect throughput.
+I also explored learning-rate schedulers, including step decay, cosine annealing and reducing the learning rate when a monitored metric stops improving. A separate scheduler experiment reached approximately 61% validation accuracy with the plateau scheduler.
 
-The data pipeline reads samples from storage, prepares and batches them on the CPU, and transfers the tensors to the accelerator for the forward pass, loss calculation and parameter update.
+The choice of objective matters when using automated searches. In the apple-classification exercise, I used macro F1 rather than overall accuracy as the optimization metric. The TPE search reached about 91% macro F1.
 
-### DataLoader optimization
+Macro F1 gives each class equal weight:
 
-| Parameter | Effect | Potential trade-off |
-|---|---|---|
-| num_workers | Parallel sample preparation | CPU, process and memory overhead |
-| batch_size | Samples processed together | GPU memory usage and optimization dynamics |
-| pin_memory | Page-locked host buffers for transfers | Additional allocation/transfer overhead |
-| prefetch_factor | Batches scheduled ahead per worker | Extra RAM consumption |
+$$
+F_{1,\mathrm{macro}}=\frac{1}{C}\sum_{i=1}^{C}F_{1,i},
+\qquad F_1=\frac{2PR}{P+R}.
+$$
 
-A larger worker count is not inherently better. A prefetch factor of two with six workers schedules approximately twelve batches ahead; it is applicable to multiprocessing loaders, not a zero-worker loader. Pinned memory is most relevant to accelerated transfers; nonblocking device copies can help enable overlap in suitable pipelines.
+That is particularly relevant when the number of examples differs between classes, because overall accuracy can be dominated by frequent classes.
 
-In a CIFAR-10 benchmark, increasing the worker count from zero to four reduced the average epoch time from about 10 to 6 seconds. Other settings offered smaller improvements. I learned to measure data loading and preprocessing before assuming GPU computation is the bottleneck.
+## Optimizing data loading
 
-### Profiling and Lightning
+The CIFAR-10 DataLoader benchmark was one of the more practical efficiency exercises. I measured how long it took to iterate through the dataset at batch size 32 with different numbers of workers. The environment had CUDA available, and each configuration ran for five epochs, with the first two used for warm-up and the last three averaged.
 
-Profiling identifies actual bottlenecks instead of guessing. The PyTorch Profiler records CPU/GPU operations, execution duration, memory and optionally code traces.
+| Number of workers | Mean dataset loading time per epoch |
+|---|---:|
+| 0 | 9.91 s |
+| 4 | 5.58 s |
 
-A scheduled profile with two wait steps, two warm-up steps and ten active steps isolates a short representative training window (14 steps in total).
+Four workers reduced loading time by about 44% compared with the main-process loader.
 
-Lightning structures training around three components:
+In separate parameter sweeps, increasing the batch size from 16 to 512 reduced loading time from about seven to five seconds. Pinned memory and larger prefetch queues made little difference in the already optimized configurations.
 
-- **LightningModule:** forward pass, training and validation logic, metrics, optimizer and scheduler.
-- **LightningDataModule:** data preparation, setup, transforms and loaders.
-- **Trainer:** execution, device placement, training lifecycle, precision, callbacks and logging.
+The important loader settings were:
 
-Profiling a baseline and a narrower CNN illustrated how architecture and execution overhead affect training throughput.
+- `num_workers`: how many worker processes prepare samples.
+- `batch_size`: how many samples are grouped together.
+- `pin_memory`: enables page-locked host buffers for device transfers.
+- `prefetch_factor`: how many batches each worker prepares ahead of time.
 
-### Mixed precision and gradient accumulation
+For example, six workers with prefetch factor two can schedule around twelve batches in advance. This reduces the risk of the accelerator waiting for data, but uses additional host memory.
 
-Mixed precision uses lower precision for suitable operations while retaining higher precision where needed for stability. This can reduce memory and improve accelerator throughput. FP16 has a narrower numerical range than FP32; mixed-precision implementations use scaling or other safeguards as appropriate.
+## Profiling with PyTorch Lightning
 
-Gradient accumulation processes several micro-batches before one optimizer update. On a single device, the nominal effective batch size is:
+I compared a baseline CNN with a narrower CNN using the PyTorch Profiler through Lightning. The profiler schedule collected ten active training steps after two waiting and two warm-up steps.
+
+Selected profiler configuration from the lab:
+
+```python
+from lightning.pytorch.profilers import PyTorchProfiler
+from torch.profiler import schedule
+
+profiler = PyTorchProfiler(
+    dirpath="logs",
+    filename="profile_report",
+    schedule=schedule(wait=2, warmup=2, active=10, repeat=1),
+    profile_memory=True,
+)
+```
+
+The baseline report included convolution, convolution backward and matrix multiplication backward among the filtered model computations. The total recorded `ProfilerStep*` durations were:
+
+| Architecture | Total profiler-step time (10 active steps) |
+|---|---:|
+| Baseline CNN | 648 ms |
+| Narrower CNN | 193 ms |
+
+The baseline reached roughly 76% validation accuracy. These profiling runs were not a matched accuracy and speed comparison, but they showed how to inspect the cost of the forward pass, backpropagation and optimizer steps rather than relying on epoch timing alone.
+
+Lightning also made it easier to keep model-specific training logic in a `LightningModule`, data preparation in a `LightningDataModule`, and execution settings in a `Trainer`.
+
+## Mixed precision and gradient accumulation
+
+The next experiment compared precision and micro-batch size while maintaining an effective batch size of 256 on a single GPU.
+
+Mixed precision allows suitable operations to use fewer bits, while keeping higher precision where required for numerical stability. Smaller micro-batches reduce the activation memory needed during each forward pass, and gradient accumulation combines their gradients before updating the parameters.
 
 $$
 B_{\mathrm{effective}}=B_{\mathrm{micro}}\times n_{\mathrm{accumulation}}.
 $$
 
-In distributed training the device count also affects this relationship. Accumulation reduces activation memory but does not reduce every source of memory usage, and batch normalization operates on individual micro-batches. Results need not be numerically identical to a physically larger batch.
+For instance, four micro-batches of 64 samples provide an effective batch size of 256. In a manual implementation with equally sized micro-batches, the loss must be divided by the accumulation steps to keep the gradient scale consistent. Lightning handles this automatically.
 
-Using mixed precision and smaller micro-batches with gradient accumulation reduced peak allocated GPU memory by roughly two-thirds in the lab, with a small observed change in validation accuracy. This is allocated memory, not total GPU memory use.
+The recorded comparison was:
 
-With Lightning, the same optimization choices can be expressed through the trainer configuration rather than manually rewriting the training loop.
+| Precision | Micro-batch | Accumulation steps | Peak allocated GPU memory | Validation accuracy |
+|---|---:|---:|---:|---:|
+| FP32 | 256 | 1 | 172 MiB | 72.2% |
+| Mixed FP16 | 256 | 1 | 109 MiB | 72.3% |
+| FP32 | 128 | 2 | 103 MiB | 72.7% |
+| FP32 | 64 | 4 | 69 MiB | 72.9% |
+| Mixed FP16 | 128 | 2 | 76 MiB | 70.2% |
+| Mixed FP16 | 64 | 4 | 58 MiB | 71.8% |
+
+At batch size 256, mixed precision alone reduced allocated memory by about 36%. Keeping FP32 but decreasing the micro-batch size to 64 reduced it by about 60%. Combining both reduced peak allocation by roughly two-thirds, with validation accuracy around 0.4 percentage points below the baseline. Differences of one or two percentage points may reflect run-to-run variation; I did not repeat the configurations across multiple seeds.
+
+I found this useful because it showed that there is more than one way to reduce memory consumption. The combined configuration can be expressed directly in Lightning:
 
 ```python
 from lightning.pytorch import Trainer
-from lightning.pytorch.callbacks import EarlyStopping
 
 trainer = Trainer(
     accelerator="gpu",
     devices=1,
     precision="16-mixed",
     accumulate_grad_batches=4,
-    callbacks=[EarlyStopping(monitor="val_loss", mode="min", patience=3)],
 )
-trainer.fit(lightning_model, datamodule=data_module)
 ```
 
-This example assumes a compatible GPU and a LightningModule that logs validation loss. Four micro-batches of 16 samples give a nominal batch of 64 for each full optimizer update.
+The DataLoader would use a batch size of 64 in this configuration. Accumulation does not exactly reproduce training on a single batch of 256, particularly when BatchNorm uses statistics from each micro-batch.
 
-### Practical project: chest X-ray classification
+## Applying the training workflow
 
-A course-provided pediatric chest X-ray dataset was organized into normal, bacterial pneumonia and viral pneumonia categories. The balanced subsets contained 4,014 training and 444 validation images. Nine additional images were provided for qualitative unseen-example demonstrations.
+The chest X-ray coursework brought these components together. I worked with a pretrained ResNet-18 adapted to classify normal, bacterial pneumonia and viral pneumonia images. The course provided balanced training and validation subsets of about 4,000 and 440 images respectively.
 
-The architecture used a pretrained ResNet-18 with a new classification head, cross-entropy, multiclass accuracy, an optimizer and learning-rate scheduler. The DataModule encapsulated separate training and validation transformations. Early stopping monitored validation accuracy and could stop training when improvement stalled or a threshold was passed.
-
-**Scope:** this is an educational classification exercise. It does not establish diagnostic safety, clinical validity or real-world ability to distinguish pneumonia causes. Balancing class counts is not proof of fairness or representative performance. The model is not a clinical tool.
+The data module separated the training and validation transforms, while the Lightning module handled cross-entropy, classification accuracy and optimization. Early stopping monitored validation accuracy. The exercise was a demonstration of the training framework, not a clinically validated classifier.
 
 ---
 

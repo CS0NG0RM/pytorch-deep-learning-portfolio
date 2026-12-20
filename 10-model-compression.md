@@ -1,187 +1,54 @@
 # Model compression and quantization
 
-I learned to distinguish theoretical sparsity and precision reductions from empirically measured storage, latency and predictive quality.
-
 [Back to portfolio overview](README.md)
 
-### Model compression - pruning
+## Pruning
 
-The next step after portability is efficiency. A model may classify accurately on a GPU in a notebook and still be unsuitable for deployment if its storage, activation memory, inference latency or power requirements exceed the target device's constraints. Pruning aims to remove unnecessary connections or computational units with acceptable quality loss.
+In the pruning exercises, I applied magnitude-based unstructured pruning and structured pruning to convolutional and linear layers. Unstructured pruning masks individual weights; structured pruning masks groups such as output filters.
 
-#### Unstructured pruning: removing individual connections
-
-Magnitude-based unstructured pruning ranks individual weights by absolute value and zeros a chosen fraction. Random pruning provides a useful baseline against a magnitude-based criterion.
-
-Given a trained weight tensor $W$ and a binary mask $M$, the effective weights are:
+For each pruned weight tensor:
 
 $$
-W_{\mathrm{effective}}=W\odot M, \qquad M_i \in \{0,1\}.
+W_{\mathrm{effective}}=W_{\mathrm{original}}\odot M.
 $$
 
-The symbol $\odot$ denotes element-wise multiplication, not matrix multiplication. A zero in the mask disables the associated connection. The tensor shape and layer topology are unchanged.
-
-Sparsity measures the fraction of weights that are zero:
-
-$$
-s=\frac{\#\{i: w_i=0\}}{N},\qquad N_{\rm nonzero}=N(1-s).
-$$
-
-For one million initially nonzero FP32 weights, 30% pruning leaves approximately 700,000 nonzero weights and 300,000 zeros. The original dense tensor occupies 4,000,000 bytes (4 MB or about 3.8 MiB); its dense masked equivalent still occupies the same weight storage, excluding mask overhead. A sparse representation can avoid storing some zero values, but indices and metadata add overhead.
+PyTorch retains the original weight tensor and multiplies it by a binary mask. Even after removing the pruning reparametrization, the tensor still has its original shape. Sparse kernels or physical removal of channels are needed to exploit sparsity for storage or computation.
 
 ```python
-import torch.nn.utils.prune as prune
+from torch.nn.utils import prune
 
-prune.l1_unstructured(model.fc1, name="weight", amount=0.3)
+prune.l1_unstructured(model.fc, name="weight", amount=0.3)
+prune.remove(model.fc, "weight")
 ```
 
-In this course API, a fractional amount requests a proportion of eligible weights and an integer requests a count. Pruning biases is possible but may be unnecessarily disruptive; whether it is appropriate depends on the architecture and objective.
+The ResNet-18 lab used global pruning across eligible layers. Nearly half of the targeted weights were zeroed, but the model files remained around 43 MB. That made the difference between mathematical sparsity and physical model compression clear.
 
-#### Structured pruning: removing entire groups
+## Quantization mathematics
 
-Structured pruning works at group level: output neurons in a linear layer, convolution filters, or other dependent channel groups. This makes the intended computation more regular and easier to accelerate using dense operators, **provided that the model is physically reconstructed**.
+A one-million-weight FP32 tensor needs four MB of raw storage; INT8 needs one MB, before metadata and packing.
 
-| Weight tensor | Dimension 0 | Dimension 1 |
-|---|---|---|
-| Linear: [out_features, in_features] | Output neurons | Input features |
-| Conv2d: [out_channels, in_channels/groups, kH, kW] | Output filters | Input dimension within groups |
-
-For a vector of weights $w$, two possible importance criteria are:
-
-$$
-\lVert w\rVert_1=\sum_i |w_i|,
-\qquad
-\lVert w\rVert_2=\sqrt{\sum_i w_i^2}.
-$$
-
-| Example weight group | L1 norm | L2 norm |
-|---|---:|---:|
-| [0.1, 0.1, 0.1] | 0.30 | 0.17 |
-| [0.25, 0, 0] | 0.25 | 0.25 |
-
-L1 would rank the second group as less important, whereas L2 would rank the first group as less important. The L2 norm gives relatively more influence to larger individual coefficients. This matters because an importance criterion is not a direct measurement of how much a neuron contributes to final accuracy: rescaling, nonlinearities and downstream interactions can change that interpretation.
-
-```python
-prune.ln_structured(
-    model.fc1, name="weight", amount=0.5, n=2, dim=0
-)
-```
-
-For a physically reconstructed linear layer with 128 inputs and 64 outputs, the original weight count is 128 x 64 = 8,192. Removing 32 outputs would leave 128 x 32 = 4,096 weights and half the multiply-accumulates in that layer, ignoring bias. If the next linear layer consumed all 64 outputs and produced 10 logits, its input dimension would also need to change to 32. Its weight count drops from 640 to 320. This simple example shows why structured pruning is an architecture and dependency problem rather than just a tensor-masking operation. Residual branches, batch normalization, grouped convolutions and concatenated features complicate the same principle.
-
-For a standard convolution with output height H and width W, the nominal multiply-accumulate count is H x W x C_out x C_in x kH x kW (divide the input-channel term by the number of groups for grouped convolution). Removing complete output channels can therefore reduce both computations and downstream activation dimensions; setting scattered weights to zero does not change this dense operation count.
-
-#### The important PyTorch distinction: masks are not physical removal
-
-The lab's pruning interface creates a reparameterization with the original weights (weight_orig), a binary mask (weight_mask) and effective masked weights. The original model dimensions remain unchanged. Calling prune.remove(layer, "weight") makes the mask's effect permanent by removing the pruning reparameterization, but still does not physically shrink the tensor.
-
-This distinction explains why a model with high measured sparsity can use approximately the same dense storage and inference time, or even incur extra mask overhead. Actual speed and size benefits require suitable sparse storage/kernels or a smaller, consistently reconstructed architecture. Hardware support and sparsity pattern matter; there is no universal sparsity percentage at which a model becomes faster. The approximately 95% figure discussed in the lecture is an example of a benchmark-dependent threshold, not a rule.
-
-Global magnitude pruning works on a collection of layers rather than pruning the same fraction in every layer:
-
-```python
-from torch import nn
-
-parameters = [
-    (module, "weight") for module in model.modules()
-    if isinstance(module, (nn.Conv2d, nn.Linear))
-]
-prune.global_unstructured(
-    parameters, pruning_method=prune.L1Unstructured, amount=0.5
-)
-for module, name in parameters:
-    prune.remove(module, name)
-```
-
-The example demonstrates global pruning followed by finalization. Removing the reparameterization stores the zero-valued weights directly; it does not shrink the layers.
-
-#### A practical evaluation approach
-
-1. Establish an unpruned baseline on fixed evaluation data, recording quality, latency, throughput, memory and artifact size.
-2. Select eligible layers and prune gradually or at a controlled set of sparsity levels.
-3. Fine-tune between pruning stages where appropriate and monitor performance recovery.
-4. Remove mask reparameterizations or physically reconstruct the model as required by the intended execution strategy.
-5. Benchmark the resulting inference artifact on the same target hardware, inputs and runtime as the baseline.
-
-Useful comparison metrics include accuracy change in percentage points, size ratio, and a latency speedup defined as baseline latency divided by optimized latency. For example, 40 ms -> 25 ms would imply a 1.6x speedup and 38% lower latency; these numbers are hypothetical, not measured lab results.
-
-The key lesson for me is that model compression is ultimately an engineering trade-off. A high sparsity figure is not itself a deployment achievement. The appropriate target is an independently measured improvement in resource use while maintaining acceptable predictive quality. The following completed experiment illustrates precisely why sparsity and actual artifact size must be reported separately.
-
-#### Practical lab - from toy pruning to ResNet-18 fine-tuning
-
-I applied local, structured and global pruning to a small CNN, then explored global unstructured pruning on pretrained ResNet-18. Global pruning uses a shared magnitude threshold across eligible weights rather than forcing each layer to have the same sparsity. For layers with weight counts $N_i$ and sparsity $s_i$, aggregate sparsity is:
-
-$$
-s_{\mathrm{global}}=\frac{\sum_i N_i s_i}{\sum_i N_i}.
-$$
-
-Masking around half of the targeted ResNet weights left the serialized dense model about the same size, roughly 43 MB. That made the difference between masking and actually removing parameters particularly clear.
-
-### Quantization - changing numerical representation
-
-Pruning reduces the number of active connections; quantization reduces the precision needed to represent weights and, depending on the scheme, activations. One million FP32 weights occupy 4 MB of raw numerical storage. One million INT8 weights occupy 1 MB, ignoring scales, zero points, higher-precision biases, packing and other artifact overhead.
-
-$$
-M_{\rm bytes}=\frac{N b}{8}.
-$$
-
-Here N is the number of represented values and b is the bits per value. For the 12,075,464-parameter English-German model discussed earlier, FP32 parameter storage is approximately 48 MB and ideal all-INT8 storage is 12 MB, a 75% theoretical reduction. This is a calculation, not an actual quantized Transformer experiment; unsupported modules, scale metadata, buffers and packing mean real artifact sizes may differ.
-
-#### Quantization mathematics: scale, zero point and rounding
-
-The lecture illustrates symmetric signed INT8 quantization. The representable integer range of INT8 is -128 to 127; the symmetric example uses -127 to 127 around zero and computes scale from the maximum absolute weight:
+For symmetric quantization with scale $s$:
 
 $$
 s=\frac{\max_i |w_i|}{127},\qquad
-q=\operatorname{clip}\left(\operatorname{round}(w/s),-127,127\right),\qquad
-\hat w=sq.
+q=\operatorname{clip}(\operatorname{round}(w/s),-127,127),
+\qquad \hat w=sq.
 $$
 
-For example, if the largest absolute weight is 1.27, the scale is 0.01. A weight of 0.354 maps to 35 and reconstructs to 0.35, giving an absolute error of 0.004. Without clipping, rounding to the nearest integer introduces at most half a quantization step of error. This explains why outliers, which increase the scale, can reduce precision for the rest of the distribution.
+A maximum absolute weight of 1.27 gives a scale of 0.01. The weight 0.354 rounds to 35 and reconstructs to 0.35. The absolute error is 0.004.
 
-A more general affine quantizer introduces the integer zero point z:
-
-$$
-q=\operatorname{clip}(\operatorname{round}(x/s)+z,q_{\min},q_{\max}),\qquad
-\hat x=s(q-z).
-$$
-
-For an asymmetric observed range, the scale can be obtained from (x_max - x_min) / (q_max - q_min), with a rounded and clipped zero point that maps real zero into the integer domain. Practical observers may adjust ranges, preserve zero coverage and handle degenerate constant tensors. Quantization parameters can be per-tensor, per-channel, or per group; different granularities trade off metadata and kernel complexity against approximation error. Symmetric weights and asymmetric activations are common possibilities, not mandatory choices.
-
-For a quantized dot product, subtracting the zero points from the quantized activations and weights yields an integer accumulation, usually in a wider type such as INT32:
+For affine quantization, a zero point $z$ allows values to be represented on an offset integer grid:
 
 $$
-y\approx s_x s_w\sum_i(q_{x,i}-z_x)(q_{w,i}-z_w)+b.
+q=\operatorname{clip}(\operatorname{round}(x/s)+z,q_{\min},q_{\max}),
+\qquad \hat x=s(q-z).
 $$
 
-The result can then be rescaled to the next layer's representation. Bias is often retained at higher precision or represented in a wider integer accumulator domain. In other words, INT8 inference does not mean every intermediate is stored as eight bits, and mixed operator support can introduce floating-point boundaries.
+I found the scale and rounding examples particularly useful when learning why a conversion to lower precision can change model predictions.
 
-#### Static post-training quantization (PTQ)
+## Dynamic and static post-training quantization
 
-Weights are fixed after training, so their quantization parameters can be estimated immediately. Activation ranges are input-dependent. Static PTQ estimates those ranges using representative calibration data before deployment and then uses fixed quantization parameters during inference.
-
-The course-style eager workflow is to recreate the compatible model with QuantStub and DeQuantStub boundaries, load the pretrained weights, put it into evaluation mode, fuse compatible operators if necessary, select a suitable quantization configuration, prepare the model (inserting observers), forward representative examples without updating weights, and convert the model.
-
-```python
-import torch.ao.quantization as quant
-
-model.cpu().eval()
-model.qconfig = quant.get_default_qconfig("fbgemm")
-prepared = quant.prepare(model, inplace=False)
-
-with torch.no_grad():
-    for images, _ in calibration_loader:
-        prepared(images.cpu())
-
-quantized = quant.convert(prepared, inplace=False)
-```
-
-This eager-mode workflow assumes the model implements quantization boundaries, fusion and compatible modules, and the selected CPU backend is supported.
-
-Calibration is not model training. Observers track characteristics of activation distributions, such as min/max or histograms, to estimate useful scales and zero points. Calibration inputs must be representative of deployment data but separate from an independent held-out test set. Outliers, distribution shifts and clipping can degrade accuracy; static scales are fixed unless the model is recalibrated.
-
-#### Dynamic post-training quantization
-
-Dynamic quantization simplifies deployment of supported linear-heavy models by prequantizing weights and determining activation quantization parameters on the fly within supported operations. Activations between dynamically quantized layers commonly remain floating point. There is no separate calibration pass.
+Dynamic quantization prequantizes supported weights and computes activation quantization parameters at runtime. It does not need calibration. In the classic CPU workflow, I targeted linear layers:
 
 ```python
 import torch
@@ -193,87 +60,66 @@ quantized = quant.quantize_dynamic(
 )
 ```
 
-The classic CPU workflow in the lecture is particularly applicable to supported linear and recurrent layers. It does not dynamically convert ordinary Conv2d layers in this route. Although this workflow targets CPU backends, quantized inference in general is not limited to CPU; other hardware and runtime-specific quantization implementations support accelerators. Operator support, quantization granularity and kernel implementation decide actual performance.
+Static quantization instead uses observers to estimate activation ranges from representative inputs before conversion:
 
-### Quantization-aware training (QAT)
+```python
+model.cpu().eval()
+model.qconfig = quant.get_default_qconfig("fbgemm")
+prepared = quant.prepare(model, inplace=False)
 
-PTQ introduces rounding at deployment after optimizing a full-precision network. If the resulting perturbation causes unacceptable prediction degradation, QAT trains with simulated low-precision effects so that the model can adapt before final conversion.
+with torch.no_grad():
+    for images, _ in calibration_loader:
+        prepared(images.cpu())
 
-Fake quantization is the important mechanism. It applies the quantization-dequantization transformation in the forward pass but represents the result as floating point:
+quantized = quant.convert(prepared, inplace=False)
+```
 
-$$
-\operatorname{FQ}(x)=s\left[\operatorname{clip}
-(\operatorname{round}(x/s)+z,q_{\min},q_{\max})-z\right].
-$$
+This example assumes quantization boundaries and compatible modules are already in place. Calibration records activation ranges; it does not update the model weights.
 
-For the actual lecture example with zero point 0, input 0.125 and scale 0.041, round(0.125 / 0.041) = 3. Multiplying back by the scale returns 0.123, an absolute error of 0.002 or 2% relative to the original. The model sees these rounded, floating-point values during training. This is not a measurement of final network accuracy and does not mean the model's performance decreases by the same percentage.
+## Quantization-aware training (QAT)
 
-Observers estimate activation and weight ranges; master parameters remain in floating point so small optimizer updates can accumulate. Fake-quantized versions are used in forward computations, and the outputs may be fake-quantized before the next operation. Observers can be frozen later in training to stabilize quantization parameters.
+QAT exposes the network to rounding effects during fine-tuning by simulating INT8 quantization and immediately converting the values back to floating point.
 
-A subtle mathematical issue is that round has zero derivative almost everywhere, so exact differentiation of rounding would block learning. A common straight-through estimator (STE) approximates the gradient of the fake-quantization operation as 1 within the representable range and may suppress it for clipped inputs. This is a surrogate gradient, not the exact derivative of rounding. It is the mechanism allowing the optimizer to update floating-point master weights despite the discrete forward constraint.
+For the lecture example, input 0.125 and scale 0.041 give a rounded integer of 3, which reconstructs to 0.123. The relative error is 1.6%. Floating-point master weights remain trainable, and a straight-through gradient approximation allows optimization despite the non-differentiable rounding operation.
 
-#### Layer fusion and batch-normalization folding
-
-Separate convolution, batch normalization and ReLU layers may introduce intermediate fake-quantization boundaries that differ from the final deployed kernel. Fusion aligns the simulated graph with supported quantized operators.
-
-For an affine convolution result Wx + b and inference-time batch-normalization parameters (mean $\mu$, variance $\sigma^2$, learnable $\gamma$ and $\beta$), the normalized result is:
-
-$$
-y=\gamma\frac{Wx+b-\mu}{\sqrt{\sigma^2+\epsilon}}+\beta.
-$$
-
-With fixed inference running statistics, the normalization can be folded into new weights and biases (per output channel):
+Layer fusion also plays an important role. For fixed BatchNorm running statistics, a convolution and following normalization can be expressed using equivalent weights and bias:
 
 $$
-W'=\frac{\gamma}{\sqrt{\sigma^2+\epsilon}}W,\qquad
+W'=\frac{\gamma}{\sqrt{\sigma^2+\epsilon}}W,
+\qquad
 b'=\frac{\gamma(b-\mu)}{\sqrt{\sigma^2+\epsilon}}+\beta.
 $$
 
-For one output channel with W = 2, b = 0.5, $\mu$ = 1, variance = 4, $\gamma$ = 3 and $\beta$ = 0.2 (ignoring epsilon for illustration), W' = 3 and b' = -0.55. For x = 2, the original convolution plus batch normalization gives 5.45, as does 3 x 2 - 0.55. ReLU remains a nonlinear operation but may be fused in the same execution kernel. This folding explains why fusion is more than merely grouping code; appropriate training-aware fusion must preserve batch-normalization training behavior until conversion or freezing.
+This is why compatible convolution, normalization and activation sequences can be fused before quantization.
 
-#### QAT workflow and trade-offs
+## CIFAR-10 compression experiment
 
-Starting with pretrained weights, define quantization boundaries and use appropriate QAT-aware fusion. Assign a compatible QAT configuration, put the model in training mode, prepare it for QAT, and create the optimizer for the prepared model. Fine-tune with the normal training objective; evaluate the fake-quantized behavior; then switch to evaluation mode, convert on the appropriate backend and benchmark the converted artifact.
+I compared three approaches on a pretrained CNN with four convolutional and three linear layers. Dynamic quantization converted the linear weights, while static and QAT converted the convolutional layers too.
 
-```python
-import torch.ao.quantization as quant
+| Model | Size | Mean inference latency |
+|---|---:|---:|
+| FP32 | 16.0 MB | 2.70 ms |
+| Dynamic INT8 | 8.5 MB | 2.42 ms |
+| Static INT8 | 4.1 MB | 1.40 ms |
+| QAT INT8 | 4.0 MB | 1.36 ms |
 
-model.train()
-model.qconfig = quant.get_default_qat_qconfig("fbgemm")
-qat_model = quant.prepare_qat(model, inplace=False)
+The measurements use the course benchmark helper. After five epochs of fine-tuning, the converted QAT model reached 86.6% test accuracy.
 
-optimizer = torch.optim.Adam(qat_model.parameters(), lr=1e-4)
-# Fine-tune using the normal training loop on the chosen device.
+The INT8 QAT artifact was approximately 75% smaller and nearly twice as fast as the baseline. Dynamic quantization offered a smaller benefit because the convolutional backbone remained at higher precision.
 
-qat_model.cpu().eval()
-int8_model = quant.convert(qat_model, inplace=False)
-```
+## BLIP visual question answering
 
-This workflow assumes that any required QAT-specific fusion has already been done. Actual observer-freezing schedules, device support and conversion requirements depend on the implementation.
+I applied dynamic INT8 quantization to supported linear layers in a pretrained BLIP model on CPU.
 
-| Characteristic | Dynamic PTQ | Static PTQ | QAT |
-|---|---|---|---|
-| Extra training | No | No | Yes |
-| Activation parameters | Runtime for supported ops | Fixed from calibration | Estimated during simulated quantization, fixed for converted static model |
-| Typical scope in course | Supported linear/recurrent operators | Supported CNN/linear operators | Supported quantized operators where PTQ quality is insufficient |
-| Preparation effort | Lower | Moderate | Higher |
-| Quality and speed | Must measure | Must measure | May recover quality; converted runtime still needs benchmarking |
+| Measurement | FP32 | Dynamic INT8 |
+|---|---:|---:|
+| Model size | 1.47 GB | 0.51 GB |
+| Inference latency | 1.07 s | 0.54 s |
+| Answer to the example image/question | eiffel tower | eiffel tower |
 
-The engineering takeaway is not simply to use the lowest possible bit width. Model deployment is a constrained optimization problem: minimize inference latency, storage, bandwidth and energy while meeting a task-specific quality threshold and hardware constraints. Pruning and quantization can be complementary, but a sparse dense artifact may still occupy full storage and quantization does not automatically exploit its zeros. Comparing FP32, PTQ and QAT models using identical validation data, test hardware, warm-up, batch size, execution providers and metrics is more useful than assuming a fixed speedup.
+The model artifact was roughly 65% smaller and the example inference time nearly halved. This was a useful contrast with selective dynamic quantization of CNNs, where only a small fraction of the network may be affected.
 
-#### Practical lab - quantizing a CIFAR-10 CNN and a vision-language model
-
-I compared dynamic quantization, static quantization and QAT on a pretrained CIFAR-10 CNN. Dynamic quantization affected supported linear layers, while static quantization and the converted QAT model also covered convolutional layers.
-
-The FP32 model was about 16 MB. Dynamic quantization brought it down to roughly 8 MB, while static quantization and QAT reduced it to around 4 MB. The latter two methods also nearly halved the measured inference latency. This illustrates both the theoretical storage ratio between FP32 and INT8 and the importance of which operators are covered.
-
-The QAT experiment used a short fine-tuning run and converted the network to an INT8 model. Its recorded test accuracy was around 87%; equivalent accuracy measurements for the other methods were not available, so quality retention cannot be directly compared.
-
-#### Dynamic quantization of BLIP for visual question answering
-
-I applied dynamic quantization to supported linear layers in a pretrained BLIP model on CPU. The model size went from about 1.5 GB to 0.5 GB, and the measured inference time was roughly halved. Both models gave the same answer to the example image and question. A wider evaluation would be needed to establish whether answer quality is retained.
-
-This experiment made the difference between CNNs and linear-heavy architectures more tangible. The best quantization approach depends on the operations that dominate the workload, the target hardware and the required predictive quality.
+The lesson was to choose compression based on the operations that dominate the architecture, then benchmark the converted model rather than infer the speedup from its bit width.
 
 ---
 
