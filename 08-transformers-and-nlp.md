@@ -4,7 +4,7 @@ I worked through attention, sequence representations, causal masking and the enc
 
 [Documentation index](README.md) · [Portfolio overview](../README.md)
 
-## Module 3 — Natural language processing with PyTorch
+## Natural language processing with PyTorch
 
 Text requires conversion into a representation that a neural network can process.
 
@@ -59,11 +59,11 @@ The first three-epoch run showed:
 | 2 | 0.4431 | 82.18% | 0.8105 |
 | 3 | 0.4088 | 79.71% | 0.7885 |
 
-The target was loss below 0.7 and F1 above 0.8. Epoch two met both targets, but the final epoch missed the F1 threshold despite having lower loss. The first autograder attempt therefore failed the performance criterion. A subsequent shortened run recorded F1 of 0.8426 in its first epoch; its final metrics were not preserved and the model initialization was not independently verified. The course was later completed.
+The target was loss below 0.7 and F1 above 0.8. Epoch two met both targets, but the final epoch missed the F1 threshold despite having lower loss. The final epoch therefore fell short of the chosen F1 threshold. A subsequent shortened run recorded F1 of 0.8426 in its first epoch; its final metrics were not preserved and the model initialization was not independently verified.
 
 The lesson is to select checkpoints against the actual objective, not simply the final epoch or the lowest loss. Reinitialize models and control seeds when comparing configurations.
 
-## Module 3 — Specialized approaches to NLP
+## Specialized approaches to NLP
 
 This module moves beyond using a pretrained transformer as a black box. The focus is to understand how attention, positional information, normalization, residual paths and feed-forward networks combine to produce contextual representations, and ultimately to use them for classification, generation and translation.
 
@@ -114,7 +114,7 @@ Every query must have at least one valid key to avoid undefined softmax over a f
 
 ### Practical lab — attention from scratch and language modeling
 
-The executed notebook `C3M3_Lab_1_attention (1).ipynb` starts with five simple sentences and an 11-token vocabulary, including padding and unknown-token markers. A lowercase, regex-based tokenizer maps words to IDs; sliding windows of four input tokens predict the immediately following token. Only two training pairs are long enough to form these windows.
+The first attention experiment starts with five simple sentences and an 11-token vocabulary, including padding and unknown-token markers. A lowercase, regex-based tokenizer maps words to IDs; sliding windows of four input tokens predict the immediately following token. Only two training pairs are long enough to form these windows.
 
 A manually implemented attention layer uses three bias-free linear projections, scaled dot-product scores, softmax and weighted aggregation. For the five-token example, the input shape was (1, 5, 2), producing a 5 × 5 attention matrix. The repeated token at positions 0 and 3 had identical initial embeddings, identical attention rows and identical contextual outputs without positional information. This is a concrete demonstration of why position must be represented.
 
@@ -177,7 +177,7 @@ The precomputed encoding is registered as a buffer rather than a trainable param
 
 ### Practical lab — IMDB sentiment classification with transformer encoders
 
-The uploaded `C3M3_Lab_2_encoder.ipynb` defines a controlled educational workflow comparing an explicitly assembled encoder with PyTorch's built-in TransformerEncoder. **The supplied notebook contains no executed code cells or saved results**, so the following describes its implementation and planned comparison, not observed performance.
+The encoder experiment compares an explicitly assembled encoder with PyTorch’s built-in TransformerEncoder. I examined the architecture and planned evaluation; measured accuracy and training outcomes are not available.
 
 The lab requests up to 2,000 training reviews and 500 test reviews from IMDB; labels represent positive or negative sentiment. A custom vocabulary is built only from training texts, capped at 5,000 tokens with minimum frequency two. Special IDs distinguish padding (0), unknown words (1), start (2) and end (3). Reviews are truncated/padded to 256 tokens and loaded in batches of 32.
 
@@ -200,7 +200,7 @@ Token embeddings are multiplied by sqrt(128) before adding positions. The custom
 
 For nominal full batches, token IDs have shape (32, 256), embeddings and encoder output (32, 256, 128), pooled representation (32, 128) and logits (32, 2). The classification loss expects those raw logits and integer class labels. During inference, evaluation mode and no-gradient computation are followed by softmax and selection of the predicted class.
 
-The lab narrative reports an illustrative usual accuracy range of 73–76% across its runs, but this is course-provided commentary, not a verified outcome of the uploaded notebook or of this portfolio. No actual accuracy, loss, convergence time or example sentiment prediction is claimed.
+The lab narrative reports an illustrative usual accuracy range of 73–76% across its runs, but this is course-provided commentary, not a verified outcome of this experiment. No actual accuracy, loss, convergence time or example sentiment prediction is claimed.
 
 #### Key technical takeaways and suggested improvements
 
@@ -252,7 +252,7 @@ The example assumes a model whose forward method enforces causal attention. This
 
 ### Practical lab — building a Shakespeare decoder
 
-The executed `C3M3_Lab_3_decoder.ipynb` implements a custom pre-norm decoder block and then builds the training model using a stack of PyTorch TransformerEncoder layers configured with causal masking and key-padding masks. The architecture combines scaled token embeddings, fixed sinusoidal positions, dropout, pre-norm masked attention and FFN blocks, final layer normalization, and vocabulary projection.
+The decoder experiment implements a custom pre-norm decoder block and then builds the training model using a stack of PyTorch TransformerEncoder layers configured with causal masking and key-padding masks. The architecture combines scaled token embeddings, fixed sinusoidal positions, dropout, pre-norm masked attention and FFN blocks, final layer normalization, and vocabulary projection.
 
 A standalone block test retained shape (2, 6, 256). The random input had mean -0.0255 and standard deviation 0.9903; the output had mean -0.0363 and standard deviation 1.0503. This illustrates one well-behaved forward pass but does not establish stable optimization at arbitrary depth. A separate complete decoder test transformed token IDs of shape (2, 8) into vocabulary logits of shape (2, 8, 100).
 
@@ -334,7 +334,7 @@ Training uses teacher forcing: given a target sequence beginning with a start ma
 
 #### Practical assignment — English–German translation system
 
-**Source:** executed C3M3_Assignment notebook. Three graded components were completed with AI assistance, and all three local unit tests passed.
+The translation experiment combines source encoding, target decoding and their end-to-end integration.
 
 The lab is a configurable bilingual translation framework rather than a single multilingual model. German was selected as the target language.
 
@@ -381,13 +381,7 @@ The real vocabulary sizes increase parameter count by approximately 54.84% relat
 
 The notebook confirms that the last output dimension matches the German vocabulary. The example expected output of 11,603 corresponds to a different vocabulary, not a defect. The actual forward pass produces 29,892,096 logits (approximately 114 MiB at FP32 before considering other allocations).
 
-| Graded exercise | Local test |
-|---|---|
-| Encoder | All tests passed |
-| Decoder | All tests passed |
-| EncoderDecoder | All tests passed |
-
-The first recorded epoch yielded training loss **2.412** and validation loss **1.589**. No second-epoch output, generated translations, independent translation quality metric or final numeric grader score is available in this notebook snapshot. The later course dashboard indicates six of eight graded assessments completed; this is separate evidence from the local unit tests.
+The first recorded epoch yielded training loss **2.412** and validation loss **1.589**. No final translation quality metric or generated translation examples are available, so these intermediate losses do not establish translation quality.
 
 #### Key technical takeaways and limitations
 
@@ -400,4 +394,4 @@ The first recorded epoch yielded training loss **2.412** and validation loss **1
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

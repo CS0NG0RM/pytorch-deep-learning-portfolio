@@ -327,7 +327,7 @@ The latency reduction is approximately 49.6%, which is not the same quantity as 
 | 4 | 1.6373 | 73.22% |
 | 5 | 1.5816 | 74.10% |
 
-Following conversion, the quantized model achieved **86.58% test accuracy** across the test loader (79 batches). The earlier, incomplete notebook snapshot had different training results; the table uses the completed run rather than splicing the two runs together. Training accuracy and test accuracy are different measurements, potentially affected by augmentation, training-mode behavior and quantization state, so their difference is not itself evidence of a generalization improvement. The lab did not report matching FP32, dynamic PTQ and static PTQ test accuracies, which means I cannot calculate the absolute accuracy cost of quantization or establish how much accuracy QAT recovered.
+Following conversion, the quantized model achieved **86.58% test accuracy** across the test loader (79 batches). Training accuracy and test accuracy are different measurements, potentially affected by augmentation, training-mode behavior and quantization state, so their difference is not itself evidence of a generalization improvement. The lab did not report matching FP32, dynamic PTQ and static PTQ test accuracies, which means I cannot calculate the absolute accuracy cost of quantization or establish how much accuracy QAT recovered.
 
 The QAT artifact was only 0.07 MB smaller and 0.04 ms faster than the static PTQ artifact in the reported comparison. These differences are small; without repeated measurements, they should not be treated as a definitive performance ranking. The main reason to consider QAT is its potential to adapt to rounding error when PTQ does not preserve sufficient quality, not an expectation that it will always compress more.
 
@@ -353,4 +353,4 @@ The larger lesson is that deployment optimization is not just a matter of compre
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

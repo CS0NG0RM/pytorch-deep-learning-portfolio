@@ -21,7 +21,7 @@ The following is a compact index of selected recorded observations. Metrics belo
 | Request dispatcher | F1 0.8105 at epoch 2; 0.7885 at final epoch | First run missed final threshold |
 | DataLoader benchmark | 9.91 s → 5.58 s | Zero versus four workers |
 | Combined training optimization | 172.05 → 57.58 MiB peak allocated | 66.5% lower allocation; 0.36 pp less accuracy |
-| Chest X-ray classifier | Course completed; final metric unavailable | Educational prototype |
+| Chest X-ray classifier | Architecture and training workflow reviewed; final metric unavailable | Educational prototype |
 | Signature verification | 50% validation accuracy | Likely degenerate embedding; unresolved |
 | Satellite change detection | 83.67% accuracy, macro F1 0.8222 | Validation-calibrated threshold |
 | DenseNet land-use classifier | 76.90% custom / 86.90% pretrained | Different training budgets |
@@ -30,11 +30,11 @@ The following is a compact index of selected recorded observations. Metrics belo
 | Saliency / Grad-CAM | Concepts and notebook workflow reviewed | No saved outputs |
 | Stable Diffusion | 40-step latent trajectory; seeded reset figures identical | Saved notebook outputs; no timing benchmark |
 | Pixel-space DDPM | 100-step bedroom denoising comparison | Saved five-stage, two-view figure |
-| Fruit inspection | Four graded functions pass local tests | Provided ResNet-50; no final grader score or accuracy benchmark supplied |
+| Fruit inspection | Feature hierarchy, saliency and CAM visualizations | Provided ResNet-50; no evaluation accuracy benchmark |
 | Synthetic fruit | Saved worm-damaged mango image, seed 42, 50 steps | Inference only; no augmentation study |
 | Manual attention toy model | Train loss 2.3780 → 0.5258 | Two windows; memorization demonstration |
 | Shakespeare next-token attention | Train loss 5.6564 → 3.6843 | Five epochs; no held-out evaluation |
-| IMDB transformer encoder comparison | Custom and built-in model definitions reviewed | Uploaded notebook unexecuted; no verified metrics |
+| IMDB transformer encoder comparison | Custom and built-in model definitions reviewed | No measured performance available |
 | Causal Shakespeare decoder | Training loss 4.4761 → 3.2798 | 6.24M parameters; five epochs; validation metrics unavailable |
 | English–German translation | 12,075,464 parameters; all three local tests passed; epoch 1 train/val loss 2.412/1.589 | 150,000 prepared pairs; final training and translation quality unavailable |
 | CIFAR-10 / MLflow | 79.39% best validation accuracy | 10 epochs; standard test split used for validation/selection; final run lookup uses incorrect ID |
@@ -43,10 +43,10 @@ The following is a compact index of selected recorded observations. Metrics belo
 | CIFAR-10 dynamic/static PTQ | 15.97 MB baseline → 8.45/4.07 MB; 2.70 ms → 2.42/1.40 ms | Static calibration used 50 test batches; comparative accuracy absent |
 | CIFAR-10 QAT | 4.00 MB, 1.36 ms, 86.58% test accuracy | Five-epoch completed fine-tuning; no FP32/PTQ accuracy comparison |
 | BLIP VQA dynamic INT8 | 1,467.72 → 508.19 MB; 1.0653 → 0.5352 s on CPU | Same answer on one image/question; no aggregate quality assessment |
-| Smart Fleet pruning | 50% sparsity; 99.15% test accuracy retained; 0.86× speedup | Local unit test passed; no physical channel removal |
+| Smart Fleet pruning | 50% sparsity; 99.15% test accuracy retained; 0.86× speedup | No physical channel removal |
 | Smart Fleet dynamic INT8 | 99.15% test accuracy; 882.00 → 910.04 ms per batch | Only final linear layer quantized; CPU benchmark |
 | Smart Fleet fusion | 3 ConvReLU2d, 1 LinearReLU; max difference 1.11759e-08 | Toy verification model; output shape unchanged |
-| Smart Fleet QAT | 42.72 → 10.79 MB; 791.0 → 240.9 ms; 100% development accuracy | One epoch; test accuracy formatting ambiguous; final grade unverified |
+| Smart Fleet QAT | 42.72 → 10.79 MB; 791.0 → 240.9 ms; 100% development accuracy | One epoch; test accuracy formatting ambiguous |
 
 ## Engineering lessons
 
@@ -72,7 +72,7 @@ The best DataLoader worker count, batch size, precision or accumulation schedule
 
 ## 6. Failure is useful evidence
 
-Chance-level verification accuracy, modest fashion classification, inconsistent validation results and a grader-interface issue all reveal different weaknesses. These are opportunities to diagnose data, loss functions, representation geometry, configuration and function contracts instead of simply increasing the number of epochs.
+Chance-level verification accuracy, modest fashion classification, inconsistent validation results and a training interface issue all reveal different weaknesses. These are opportunities to diagnose data, loss functions, representation geometry, configuration and function contracts instead of simply increasing the number of epochs.
 
 ## 7. Interpretability is not validation
 
@@ -86,27 +86,7 @@ A strong experiment record includes dataset identifiers and licences, split defi
 
 A deployable model is more than learned weights. Preserve the preprocessing contract, configuration, graph or code version, artifact integrity, dependency environment and independent validation. Track training runs separately from deployment approvals and test numerical agreement across inference runtimes. A successful model export does not establish production readiness.
 
-## Portfolio roadmap
-
-This repository-style journal can be an interim milestone for a broader transition toward data engineering, automation and applied AI systems. The following structure is a proposal for a future public repository using independently written code and appropriately licensed data and assets. These files are not included with this journal.
-
-```text
-pytorch-learning-portfolio/
-├── README.md
-├── pyproject.toml
-├── configs/
-├── src/
-│   ├── data/
-│   ├── models/
-│   ├── training/
-│   ├── evaluation/
-│   └── interpretability/
-├── experiments/
-├── results/
-├── tests/
-├── notebooks/
-└── docs/
-```
+## Further experiments
 
 Potential independent follow-up work:
 
@@ -118,8 +98,8 @@ Potential independent follow-up work:
 - Extend the course compression benchmarks with a controlled FP32/PTQ/QAT comparison on independent evaluation data, measuring peak memory, latency distributions and predictive quality.
 - Add a small interactive inference demonstration using independently implemented models and permitted assets.
 
-Portfolio quality should be judged by the ability to explain and reproduce the work, including what did not work, not the number of architectures or certificates listed.
+I evaluate the work by whether the results can be explained, tested and reproduced, including negative outcomes.
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

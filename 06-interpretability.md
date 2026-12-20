@@ -4,7 +4,7 @@ I used feature maps and gradient-based visualizations to examine how convolution
 
 [Documentation index](README.md) · [Portfolio overview](../README.md)
 
-## Module 2 — Specialized approaches to computer vision
+## Specialized approaches to computer vision
 
 ### Feature maps and receptive fields
 
@@ -96,8 +96,8 @@ In the ResNet-50 example, the late feature tensor has 2,048 channels at 7 × 7 s
 | Requires differentiable input path | Requires accessible differentiable target feature layer |
 | Absolute gradient often used | Positive weighted activations commonly used |
 
-Both methods can help investigate shortcut learning and inspect examples, but neither proves that a model is trustworthy or unbiased. The uploaded saliency/Grad-CAM notebook contained no saved execution outputs; results are not claimed here.
+Both methods can help investigate shortcut learning and inspect examples, but neither proves that a model is trustworthy or unbiased. The discussion here explains the methods; no quantitative benchmark is claimed.
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

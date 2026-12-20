@@ -4,7 +4,7 @@ I started by connecting tensor computation, automatic differentiation and numeri
 
 [Documentation index](README.md) · [Portfolio overview](../README.md)
 
-## Module 1 — Tensors, regression and neural network foundations
+## Tensors, regression and neural network foundations
 
 A tensor is a multidimensional numerical array with a defined shape, data type and location (CPU or accelerator). PyTorch operations can construct a computation graph that records differentiable transformations. Automatic differentiation computes the gradients required for optimization.
 
@@ -50,7 +50,7 @@ def train_batch(features, targets):
     return loss.item()
 ```
 
-This is a standalone illustrative pattern, not the exact graded exercise.
+This is a standalone illustrative pattern.
 
 ### Practical work: travel-time prediction
 
@@ -58,9 +58,9 @@ The introductory regression lab used four distance observations and a single lin
 
 A nonlinear example introduced a 1 → 3 → 1 network with ten trainable parameters. Feature standardization using training-set statistics helped put numerical variables on comparable scales.
 
-The graded travel-time regression task extended the inputs to distance, hour, weekend and rush-hour indicators. The 4 → 64 → 32 → 1 network contained 2,433 trainable parameters. The recorded training MSE was 0.3854 after 30,000 epochs (RMSE approximately 0.621). All four local tests passed. This was an in-sample fit, not a demonstrated out-of-sample forecasting error.
+The travel-time regression experiment extended the inputs to distance, hour, weekend and rush-hour indicators. The 4 → 64 → 32 → 1 network contained 2,433 trainable parameters. The recorded training MSE was 0.3854 after 30,000 epochs (RMSE approximately 0.621). This was an in-sample fit, not a demonstrated out-of-sample forecasting error.
 
-## Module 2 — Classification and the training lifecycle
+## Classification and the training lifecycle
 
 Classification differs from regression by predicting scores for discrete categories rather than a continuous value.
 
@@ -113,4 +113,4 @@ Per-class results exposed errors obscured by overall accuracy. For example, the 
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

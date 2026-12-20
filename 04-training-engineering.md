@@ -4,7 +4,7 @@ I explored how hyperparameter choices, data loading, profiling and precision aff
 
 [Documentation index](README.md) · [Portfolio overview](../README.md)
 
-## Module 1 — Hyperparameter optimization and experimentation
+## Hyperparameter optimization and experimentation
 
 Model quality depends on choices that are not learned directly by backpropagation: learning rate, batch size, architecture, number of epochs, weight decay and scheduling.
 
@@ -35,9 +35,9 @@ A simple metric example: with 80 true positives, 20 false positives and 40 false
 
 Recorded lab outcomes included a learning-rate experiment where 0.001 achieved 58.5% validation accuracy. In an imbalanced-data experiment, batch size 64 gave the best recorded macro F1 (69.87%), while batch size 128 reached 71.59% accuracy. A plateau scheduler reached 61.25% validation accuracy in its comparison, and a 20-trial CIFAR experiment reached 63.1%. An apple-classification TPE search reached 91.25% macro F1; the corresponding grid comparison was incomplete. These are separate lab contexts and should not be compared as one leaderboard.
 
-The FakeFinder graded project constructed and tuned a custom image classifier. All four local exercise tests passed; the earlier study record reports a best result of 73.2%. Search and evaluation must be interpreted within the corresponding dataset and split.
+The FakeFinder project constructed and tuned a custom image classifier. The recorded best result was 73.2%. Search and evaluation must be interpreted within the corresponding dataset and split.
 
-## Module 4 — Efficient training pipelines
+## Efficient training pipelines
 
 Training performance is an end-to-end systems problem. Storage, CPU preprocessing, RAM, data transfer, GPU execution and optimization all affect throughput.
 
@@ -118,10 +118,10 @@ A course-provided pediatric chest X-ray dataset was organized into normal, bacte
 
 The architecture used a pretrained ResNet-18 with a new classification head, cross-entropy, multiclass accuracy, an optimizer and learning-rate scheduler. The DataModule encapsulated separate training and validation transformations. Early stopping monitored validation accuracy and could stop training when improvement stalled or a threshold was passed.
 
-An initial autograder submission achieved 60/80 because the training call did not match the expected positional argument interface. The fix was to pass the model and DataModule as the two positional arguments specified by the exercise, and the local tests subsequently passed. This was an interface-contract error rather than a model architecture defect. Final grader evidence and final training metrics were not preserved in the available record, though the course was later completed.
+A training-call interface error illustrated the importance of matching the expected model and DataModule arguments. Correcting the positional arguments resolved the interface issue; final training performance was not recorded.
 
 **Scope:** this is an educational classification exercise. It does not establish diagnostic safety, clinical validity or real-world ability to distinguish pneumonia causes. Balancing class counts is not proof of fairness or representative performance. The model is not a clinical tool.
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

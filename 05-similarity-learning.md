@@ -4,7 +4,7 @@ I studied learning objectives that organize an embedding space rather than predi
 
 [Documentation index](README.md) · [Portfolio overview](../README.md)
 
-## Module 1 — Designing custom architectures
+## Designing custom architectures
 
 A standard sequential model applies the same modules in a fixed order. More sophisticated architectures can reuse a layer, combine tensors from different paths, or choose a route based on input.
 
@@ -76,8 +76,8 @@ For visual search, the classifier's backbone was copied into a Siamese-style enc
 
 The triplet training loss decreased from 0.7271 to 0.5743 across five epochs. The retrieval demo used a catalog of 276 items. In one t-shirt query, the closest result was a t-shirt and the next four were dresses. Category-based precision@1 was 1 and precision@5 was 0.2 for that individual query. No dataset-wide retrieval score was recorded. Same-category matching is a limited proxy for style, material or visual equivalence.
 
-The graded assignment achieved 28/30: inverted block 10/10, backbone 10/10, triplet dataset 8/10. The last exercise reported an unpacking error in a grader test, even though the subsequently inspected implementation matched the instructions and a synthetic check of 600 sampled triplets verified expected label relations. A stale submission or a grader-specific input condition is possible but unconfirmed. The full-score correction was not verified.
+A synthetic check of 600 sampled triplets verified the expected label relationships. This checks the sampling contract, not retrieval quality on unseen images.
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

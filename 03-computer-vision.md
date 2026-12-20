@@ -4,7 +4,7 @@ My focus here was on understanding how convolutional architectures are built, ho
 
 [Documentation index](README.md) · [Portfolio overview](../README.md)
 
-## Module 4 — CNNs and debugging
+## CNNs and debugging
 
 A convolutional neural network preserves spatial structure and learns local patterns. A convolution applies shared filters across the image, unlike a fully connected layer with unique weights for every input position.
 
@@ -28,7 +28,7 @@ Debugging principles:
 5. Attempt to overfit a tiny subset to detect implementation errors.
 6. Compare train and validation curves; inspect misclassified examples rather than relying solely on headline scores.
 
-## Module 2 — TorchVision and transfer learning
+## TorchVision and transfer learning
 
 TorchVision brings together pretrained vision models, image transforms, standard datasets and utilities for classification, detection and segmentation.
 
@@ -142,4 +142,4 @@ The backbone had 32,584 trainable parameters. Global adaptive average pooling co
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

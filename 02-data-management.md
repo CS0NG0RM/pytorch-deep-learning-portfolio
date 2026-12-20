@@ -4,7 +4,7 @@ I learned that model quality depends on the way data is represented, split, tran
 
 [Documentation index](README.md) · [Portfolio overview](../README.md)
 
-## Module 3 — Data management and reliable datasets
+## Data management and reliable datasets
 
 Reliable training begins with correctly specified data rather than model architecture.
 
@@ -20,4 +20,4 @@ The Oxford Flowers lab used 8,189 images in 102 categories. The recorded 70/15/1
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

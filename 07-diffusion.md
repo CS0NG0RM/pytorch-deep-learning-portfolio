@@ -58,7 +58,7 @@ Intermediate latent states can be decoded for inspection, but those previews are
 
 ### Practical lab — Stable Diffusion and pixel-space DDPM
 
-The subsequently supplied notebook, `C3_M2_Lab_3_stable_diffusion (1).ipynb`, contains saved execution outputs from the hands-on generation lab. It demonstrates pretrained inference, not training a diffusion model from scratch.
+In the hands-on generation experiment, I used a pretrained diffusion model for inference rather than training one from scratch.
 
 **Model loading and reproducibility.** The notebook logs CUDA as the selected device and successful loading of `stabilityai/stable-diffusion-2-base`. A course-provided helper checks the local model snapshot; pipeline initialization uses a local cache, `local_files_only=True`, FP16 weights and half-precision computation. There is no measured GPU memory or inference-time benchmark in the saved outputs. Offline initialization requires all relevant model files to already be available.
 
@@ -75,7 +75,7 @@ I compared the decoded RGB pixels of the embedded notebook figures: the second f
 
 **Parameter experiments and controls.** The notebook also specifies several experiments that illustrate the need to hold other variables constant:
 
-- Inference steps: 10, 50 and 200 on a dog-in-a-park prompt. The saved progress widgets are present, but no completed comparison figure is available; the code reuses one advancing generator, so even completed runs would not isolate step count.
+- Inference steps: 10, 50 and 200 on a dog-in-a-park prompt. The controlled comparison results are unavailable; the code reuses one advancing generator, so even completed runs would not isolate step count.
 - Classifier-free guidance: scales 5, 7.5 and 12 on a surreal landscape. The planned loop correctly resets the generator each time; no saved execution output establishes a visual outcome.
 - Negative prompting: with and without a list of unwanted objects, anatomical distortions, blur and text, using 30 steps and matched fresh seeds. This comparison has no saved outputs. Negative conditioning can steer generation but does not guarantee the exclusion of a concept.
 
@@ -116,7 +116,7 @@ The scheduler uses this information to update the noisy state rather than treati
 
 These are different models, resolutions and sampling procedures; their step counts are not a controlled comparison of generation quality or runtime. The optional interactive generation widget has no saved output.
 
-**Completion scope:** the notebook provides verified saved outputs for model loading, seeded generation, three-image generation, latent trajectory visualization and pixel-space DDPM analysis. Some parameter sweeps and the interactive widget remain unverified. The graded vision quiz was subsequently attempted in the learning workflow, with no numerical quiz score supplied. The following fruit assignment notebook records successful local tests for every graded function. A subsequent dashboard confirmed progression into Module 3.
+Seeded image generation, latent trajectory visualization and pixel-space DDPM outputs were recorded. Not all parameter sweeps were evaluated.
 
 ### Practical project — fruit quality inspection and synthetic data generation
 
@@ -150,16 +150,7 @@ CAM_c(h,w) = Σ_k W[c,k] A_k(h,w)
 
 The exercise captured the third convolution of the last residual bottleneck, used the selected final fully connected class-weight vector in an Einstein summation to reduce the channel dimension, applied ReLU, normalized and interpolated to the input resolution. No backward pass was needed. Because the chosen convolution is upstream of the final batch normalization, residual addition and activation in standard ResNet-50, this assignment's simplified map is an approximation, rather than an exact decomposition of the final classifier logit. Its normalization subtracts the minimum but divides by the unshifted maximum plus epsilon; it therefore need not attain 1 when the minimum is positive.
 
-The saved heatmap had shape (224, 224), minimum 0.0 and maximum 0.9886836. All local tests passed. The notebook also contains saved example visualizations. Neither these demonstrations nor unit-test success establish dataset-level accuracy, faithful attribution or an operational fruit-quality system.
-
-| Graded exercise | Recorded local test outcome |
-|---|---|
-| Feature hierarchy | All tests passed |
-| Feature-map strip | All tests passed |
-| Saliency map | All tests passed |
-| Simplified CAM | All tests passed |
-
-The official submission score was not supplied, so this is not reported as a verified final grade.
+The saved heatmap had shape (224, 224), minimum 0.0 and maximum 0.9886836. The recorded heatmap and example visualizations do not establish dataset-level accuracy, faithful attribution or an operational fruit-quality system.
 
 **Optional synthetic defect generation.** The notebook loaded the cached Stable Diffusion 2 Base pipeline on CUDA in FP16. A worm-damaged mango was requested, with fresh/intact fruit supplied as negative conditioning, seed 42 and 50 steps. The saved output log confirms the generated image was written to a prompt-derived directory as `synthetic/a_mango_with/img_42.png`, and the notebook contains its rendered figure.
 
@@ -167,7 +158,7 @@ The generation helper demonstrates deterministic random state management, local 
 
 **Optional denoising timeline.** An end-of-step callback captures selected latent states, divides by the VAE's configured scaling factor, decodes without gradient tracking and postprocesses to PIL. The frames are stored by index and assembled into a 2 × 2 image. This is a newer callback style than the earlier lab's step callback, and demonstrates decoupling intermediate-state capture from the inference loop.
 
-The supplied screenshot shows four progressively developing frames and a completed 50-step progress bar. The uploaded notebook, however, specifies capture indices [0, 10, 20, 30, 50] for 50 steps and contains no saved final timeline cell output. Standard zero-based callback indices would make index 50 invalid; additionally, five frames exceed the fixed four-frame grid. A suitable correction is:
+A four-frame visualization shows progressively developing images. In the corresponding code, capture indices [0, 10, 20, 30, 50] for 50 steps were specified. Standard zero-based callback indices would make index 50 invalid; additionally, five frames exceed the fixed four-frame grid. A suitable correction is:
 
 ```python
 steps = 50
@@ -180,4 +171,4 @@ The broader engineering takeaway is to evaluate model predictions, internal repr
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

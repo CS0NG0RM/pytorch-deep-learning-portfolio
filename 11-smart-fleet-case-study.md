@@ -35,7 +35,7 @@ Structured pruning instead scores groups, for example an output filter $j$ by $\
 | Average inference per batch | 7.446 ms | 8.6 ms (rounded) |
 | Speedup | 1.00× | 0.86× |
 
-An earlier run also recorded 50% sparsity and identical accuracy, with 7.925 ms baseline latency and approximately 8.6 ms after pruning (0.92× speedup). The final local Exercise 1 unit test passed.
+An earlier run also recorded 50% sparsity and identical accuracy, with 7.925 ms baseline latency and approximately 8.6 ms after pruning (0.92× speedup).
 
 One useful debugging lesson came from rerunning pruning: accuracy worsened on repeated executions before resetting the model. The likely explanation was in-place pruning of weights that had already been masked. When each operation removes 50% of the remaining eligible weights, the idealized cumulative sparsity is $S_n=1-(1-0.5)^n$: 50%, 75%, 87.5% and 93.75% across four successive operations (subject to rounding and mask handling). Reloading the original checkpoint restored the 0% baseline sparsity and reproduced the expected 50% sparsity and accuracy. This is why independent experiments need genuinely fresh starting states.
 
@@ -72,7 +72,7 @@ W'=\frac{\gamma}{\sqrt{\sigma^2+\epsilon}}W,\qquad
 b'=\frac{\gamma(b-\mu)}{\sqrt{\sigma^2+\epsilon}}+\beta.
 $$
 
-The small supplied verification model produced three ConvReLU2d modules and one LinearReLU module; folded or fused positions became Identity modules, preserving Sequential indexing. Its output shape remained (2, 3) and the maximum absolute difference between the original and fused outputs was $1.11759\times10^{-8}$, matching the expected result. This establishes numerical agreement for those tested inputs, not an exhaustive equivalence proof. The graded template skips unmatched patterns; a general-purpose fusion utility would also catch failures in unsupported matched configurations and preserve individual submodule states where necessary.
+The small supplied verification model produced three ConvReLU2d modules and one LinearReLU module; folded or fused positions became Identity modules, preserving Sequential indexing. Its output shape remained (2, 3) and the maximum absolute difference between the original and fused outputs was $1.11759\times10^{-8}$, matching the expected result. This establishes numerical agreement for those tested inputs, not an exhaustive equivalence proof. The fusion implementation skips unmatched patterns; a general-purpose fusion utility would also catch failures in unsupported matched configurations and preserve individual submodule states where necessary.
 
 #### Exercise 4 — QAT fine-tuning, conversion and benchmarking
 
@@ -80,7 +80,7 @@ The QAT preparation function worked on a deep copy, selected the quantization ba
 
 During fine-tuning the floating-point master weights remain trainable, while the forward pass approximates lower-precision arithmetic. This is the same idea covered in the earlier worked quantization example: round to the integer grid, clamp to its representable range and dequantize back to floating point so training can continue.
 
-The final logged run completed one epoch in 396.36 seconds (about 6 minutes 36 seconds), with loss 0.0229 and both best and final development accuracy of 1.0000. The best and final checkpoints were saved, the model was converted to INT8, and the converted checkpoint was saved as quantized_int8_model.pt. Evaluation was then performed on CPU.
+One epoch of fine-tuning produced loss 0.0229 and both best and final development accuracy of 1.0000. The best and final checkpoints were saved, the model was converted to INT8, and the converted checkpoint was saved as quantized_int8_model.pt. Evaluation was then performed on CPU.
 
 | Measurement | Baseline FP32 | Converted QAT INT8 |
 |---|---:|---:|
@@ -124,4 +124,4 @@ For a real smart-fleet deployment, I would expand the evaluation to geographical
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)

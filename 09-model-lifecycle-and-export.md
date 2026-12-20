@@ -99,7 +99,7 @@ The custom callback uses three lifecycle hooks:
 - On validation epoch end: skip the sanity-check phase; log tracked training/validation losses, current learning rate and validation accuracy; on improvement, serialize model and optimizer state, epoch, loss, accuracy and seed, and upload the checkpoint as a run artifact.
 - On training end: log the best accuracy; compute a multiclass confusion matrix in evaluation mode with gradients disabled; save it as an artifact; log the final model with a representative input example.
 
-The notebook records completion of training and successful startup of a background MLflow UI. The Python tracking client lists the completed run ID 42e99296ce074d69bb77649e208ef5fa. A later inspection cell uses a different, nonexistent run ID and therefore fails to retrieve its details. Correcting the ID is sufficient to address that lookup error if the same tracking store is available; no retraining is indicated by the error. The notebook has not been edited or rerun for this journal.
+The MLflow experiment also illustrates an artifact lookup issue: a run can be successfully logged but not retrieved if the wrong run ID is used. Inspect the tracking store and select its actual run ID rather than retraining a model to resolve a lookup error.
 
 #### Key technical takeaways and limitations
 
@@ -131,7 +131,7 @@ The course's example export workflow is:
 5. Create an ONNX Runtime inference session, discover input names and supply preprocessed NumPy arrays.
 6. Verify exported predictions and measure performance on the intended hardware.
 
-Representative course-style code (illustrative, not executed at this checkpoint):
+Illustrative export code:
 
 ```python
 model.eval()
@@ -238,4 +238,4 @@ Why this matters: enterprise applications often use a different inference stack 
 
 ---
 
-Course-based learning record. See the [source and reproducibility notes](README.md#attribution-and-reproducibility) for scope and limitations.
+[Attribution and reproducibility](README.md#attribution-and-reproducibility)
